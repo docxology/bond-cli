@@ -11,6 +11,7 @@ Read
 - Script entry points and vendor checks: [script guidance](scripts/AGENTS.md).
 - Fixtures and test selection: [test guidance](tests/AGENTS.md).
 - Manuscript and guides: [documentation guidance](docs/AGENTS.md).
+- Command and Python contracts: [API guidance](docs/api/AGENTS.md).
 
 ## Layer contract
 
@@ -69,8 +70,9 @@ git status --short   # clean after commit
 ```
 
 Measured results (test count, coverage %) belong in
-[`docs/_generated/COUNTS.md`](docs/_generated/COUNTS.md) — update it when the
-gate output changes, and do not copy the figures into other prose.
+[`docs/_generated/COUNTS.md`](docs/_generated/COUNTS.md) — update it when a new
+full-suite coverage run changes the recorded measurements, and do not copy the
+figures into other prose.
 
 ## Definition of done for a change here
 

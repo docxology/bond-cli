@@ -12,5 +12,5 @@ Importable front-door package (THE FRONT DOOR):
   live registry counts).
 
 `src/__init__.py` is a plain source-layout marker. Run the CLI via
-`scripts/bond.py` or the installed `bond` console script. Design detail:
-`../docs/architecture.md`.
+`scripts/bond.py` or the installed `bond` console script. See the
+[architecture](../architecture.md) and [API reference](../api/README.md).

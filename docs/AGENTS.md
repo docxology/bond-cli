@@ -1,8 +1,7 @@
 # docs/ — Agent-Facing Documentation Hub
 
-Technical guide for `docs/` — the operational
-rulebook for agents working inside the front door. Every document here is a
-hard constraint, not a suggestion.
+Operational guidance for work on the front door. Follow the
+[repository rules](../AGENTS.md) and the read-first protocol below.
 
 | File | Purpose |
 |---|---|
@@ -11,7 +10,11 @@ hard constraint, not a suggestion.
 | `agent_instructions.md` | The nine behavioural rules (read-first priority) |
 | `architecture.md` | Module-by-module design, registries, reconciliation, gadget harvest, consumed protocol surface, exit codes |
 | `testing_philosophy.md` | Zero-mock policy; per-file coverage map; ambient-state pinning; coverage mechanics |
-| `_generated/COUNTS.md` | Live measured test count + `src/` coverage % |
+| [`api/`](api/AGENTS.md) | CLI, JSON, Python, and delegated interface contracts |
+| [`reference/`](reference/AGENTS.md) | Source, scripts, tests, and claim ledger |
+| [`_generated/`](_generated/AGENTS.md) | Archived test count and coverage measurement |
+| [`manuscript/`](manuscript/AGENTS.md) | Manuscript source, tokens, and section structure |
+| [`usage.md`](usage.md), [`standalone.md`](standalone.md), [`rendering.md`](rendering.md) | Commands, native verification, and pinned manuscript render |
 
 ## Key conventions
 
@@ -35,10 +38,11 @@ as a `{{TOKEN}}` from `src/bond_cli/manuscript_variables.py`; any count in
 a doc needs the current test count or coverage %, link `_generated/COUNTS.md`
 rather than copying the figure.
 
-**Doc↔code sync.** A new command means four edits: `build_parser()` +
-`COMMANDS`, a `cmd_*` handler, `architecture.md`, and the manuscript
-methodology/results sections. A new derived quantity means a token, a ledger
-row, and a test that re-derives it.
+**Doc↔code sync.** For a new command, update `build_parser()`, `COMMANDS`,
+its `cmd_*` handler and `_handlers()` entry, and `JSON_COMMANDS` when it
+accepts `--json`. Keep the [architecture](architecture.md), [usage](usage.md),
+[API reference](api/README.md), and manuscript methodology/results in sync.
+A new derived quantity means a token, a ledger row, and a test that re-derives it.
 
 ## Reading order
 

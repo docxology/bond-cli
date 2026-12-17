@@ -19,6 +19,6 @@ present. See [installation and verification](docs/standalone.md) for those
 inputs and the contributor checks.
 
 - [Documentation index](docs/README.md)
-- [Command reference](docs/usage.md)
+- [Command reference](docs/usage.md) and [API reference](docs/api/README.md)
 - [Source map](docs/reference/source.md) and [contributor guidance](AGENTS.md)
 - [Software manuscript](docs/manuscript/README.md)

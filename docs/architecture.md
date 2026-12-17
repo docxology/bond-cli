@@ -119,8 +119,8 @@ the protocol for the whole fleet.
 `bond run` is the one command that does not touch a provider directly: it
 resolves a mission from `bond_orchestrator.missions`, binds each package id to
 its real film adapter via `film_providers.load_film_providers`, falls back to
-the orchestrator's built-in deterministic provider when a film is not built on
-disk, and hands the whole set to `MissionRunner`.
+the orchestrator's built-in deterministic provider on `FilmProviderError`,
+and hands the whole set to `MissionRunner`.
 
 ## Exit-code contract
 

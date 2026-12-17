@@ -1,5 +1,7 @@
 # Use bond-cli
 
+For JSON fields and Python entry points, see the [API reference](api/README.md).
+
 ## Command routing
 
 ```mermaid
@@ -54,8 +56,8 @@ construction. Human tables are color-safe (fixed-width alignment, no ANSI).
 
 **Exit codes:** `0` success · `1` command failure (unknown/broken film, non-passing
 execute/debrief/run, empty or broken gadget lookup) · `2` argparse misuse or unknown
-mission. All failure text goes to **stderr** — stdout on a failed command carries
-only data. In particular `bond gadgets <film>` distinguishes three outcomes: an
+mission. Dispatch diagnostics go to **stderr**. A non-passing `execute`,
+`debrief`, or `run` can still write its result report to stdout. In particular `bond gadgets <film>` distinguishes three outcomes: an
 unknown slug raises the same "not available" `CliError` as `brief`/`plan`, a
 built-but-broken film is diagnosed to stderr (naming the exception) while still
 contributing 0 so a whole-fleet sweep never aborts, and a clean film with no
@@ -72,7 +74,7 @@ reads exactly these members and never extends them:
 | recon | `provider.recon(ReconRequest(goal=...))` | `findings[].label`, `.detail` |
 | plan | `provider.plan(brief)` | `steps[].name`, `.action` |
 | execute | `provider.execute(plan)` | `success`, `results`, `provenance` |
-| debrief | `bond_api.protocol.run_mission(provider, request)` | `outcome`, `lessons` |
+| debrief | `bond_api.protocol.run_mission(provider, request)` | `outcome.success`, `lessons`; the CLI also reads `provider.film` and calls `provider.brief()` for `codename` |
 | gadgets | `bond_api.registry.GadgetRegistry` | `register`, `lookup`, `gadgets_for`, `films` |
 
 Films are located through `bond_api.discovery.load_provider` over

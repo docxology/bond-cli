@@ -16,5 +16,5 @@ Zero mocks; real providers, real files, real subprocesses.
 - `test_manuscript_variables.py` — token map + live manuscript cross-reference.
 - `test_scripts_smoke.py` — subprocess smoke of the `scripts/` entry points.
 
-Follow the [scoped verification commands](../standalone.md#verify-the-package). Doctrine:
-`../docs/testing_philosophy.md`.
+Follow the [scoped verification commands](../standalone.md#verify-the-package)
+and the [testing philosophy](../testing_philosophy.md).

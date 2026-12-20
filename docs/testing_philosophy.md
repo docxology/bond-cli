@@ -38,7 +38,7 @@ the runner are all real.
 | a fake film package | a real `<slug>/src/<slug>/mission.py` written into `tmp_path` and genuinely imported |
 | a fake gate manifest | a real JSON file on disk, with `GATE_MANIFEST` pointed at it |
 | a patched CLI entry | `subprocess.run([sys.executable, "scripts/bond.py", ...])` |
-| a fabricated coverage number | the measured value in `_generated/COUNTS.md` |
+| a fabricated coverage number | the dated measurement in `_generated/COUNTS.md`, identified as historical |
 
 ## What each test file covers
 
@@ -89,11 +89,12 @@ mutation table lives in [`_generated/COUNTS.md`](_generated/COUNTS.md).
 
 ## Coverage
 
-The gate is:
+Follow the [standalone verification commands](standalone.md#verify-the-package)
+for the scoped checks. That invocation uses `--no-cov`. The full-suite coverage
+target is at least 90% for line and branch coverage on `src/`. Subprocess smoke
+does not contribute to this figure. The in-process suite also covers the
+persistent behaviour exercised by the smoke checks.
 
-Follow the [standalone verification commands](standalone.md#verify-the-package) for the scoped checks.
-
-line + branch, ≥90% on `src/`. Live test count and coverage % live in
-[`_generated/COUNTS.md`](_generated/COUNTS.md) — the only place a figure is
-written down. Subprocess smoke does not contribute to `src/` coverage by
-design; every persistent behaviour it touches is also covered in-process.
+[`_generated/COUNTS.md`](_generated/COUNTS.md) retains a dated measurement. To
+report current counts and coverage, run the full suite with coverage and
+record the source revision, date, command, and scope.

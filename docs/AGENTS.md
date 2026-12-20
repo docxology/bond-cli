@@ -34,9 +34,11 @@ real gate manifests, real subprocesses.
 
 **No hand-authored numbers.** Any count that appears in the manuscript arrives
 as a `{{TOKEN}}` from `src/bond_cli/manuscript_variables.py`; any count in
-`data/claim_ledger.yaml` is re-derived from its named source by the suite. When
-a doc needs the current test count or coverage %, link `_generated/COUNTS.md`
-rather than copying the figure.
+`data/claim_ledger.yaml` is re-derived from its named source by the suite.
+[`_generated/COUNTS.md`](_generated/COUNTS.md) records a dated full-suite
+measurement. To report current test counts and coverage, run the full suite
+with coverage and record the source revision, date, command, and scope. The [standalone guide](standalone.md) documents scoped verification
+with `--no-cov`.
 
 **Doc↔code sync.** For a new command, update `build_parser()`, `COMMANDS`,
 its `cmd_*` handler and `_handlers()` entry, and `JSON_COMMANDS` when it

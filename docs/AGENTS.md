@@ -36,9 +36,8 @@ real gate manifests, real subprocesses.
 as a `{{TOKEN}}` from `src/bond_cli/manuscript_variables.py`; any count in
 `data/claim_ledger.yaml` is re-derived from its named source by the suite.
 [`_generated/COUNTS.md`](_generated/COUNTS.md) records a dated full-suite
-measurement. Use new full-suite run output for current test counts and coverage,
-and record the source revision, date, command, and scope when updating the
-archive. The [standalone guide](standalone.md) documents scoped verification
+measurement. To report current test counts and coverage, run the full suite
+with coverage and record the source revision, date, command, and scope. The [standalone guide](standalone.md) documents scoped verification
 with `--no-cov`.
 
 **Doc↔code sync.** For a new command, update `build_parser()`, `COMMANDS`,

@@ -1,7 +1,13 @@
 # COUNTS.md — bond-cli coverage archive
 
-This is an archived measurement of the full suite. The standalone guide
-describes the scoped verification for the current documentation layout.
+This page transcribes the full-suite measurement recorded on August 6, 2026.
+The [dated testing notes](../backlog.md#gates-2026-08-06) report the command
+and results. The [standalone verification guide](../standalone.md#verify-the-package)
+describes the current scoped checks.
+
+This retained archive records the per-module figures and four mutation
+outcomes. The original pytest output, coverage report, and mutation logs
+are absent from the retained archive.
 
 - **Test count:** 113
 - **Coverage (src/), line + branch:** 100.00 %
@@ -17,16 +23,16 @@ Per-module coverage from the same run:
 
 Remaining partial branches: none — `BrPart` is 0 in every row above.
 
-## What this number does and does not prove
+## Scope of the archived measurement
 
-100 % line + branch coverage on `src/` means every statement and every
-`if`/`elif`/loop arc is executed by the suite. It does **not** by itself mean
-every documented behaviour is pinned. Coverage.py emits no arc for a
-conditional expression (`return 0 if ok else 1`), and parsing JSON back into a
-dict discards key order — so both the exit-code contract and the sorted-keys
-contract were fully "covered" at 99.55 % while remaining entirely unverified,
-until `tests/test_contracts.py` bound them. Each of those tests was checked by
-mutation: flipping the guarded behaviour in `dispatch.py` turns them red.
+The archived percentage uses the configured measured source files and
+combines statement and branch opportunities. Coverage measures execution.
+Dedicated assertions check return values and output ordering. Python
+dictionaries preserve insertion order. Mapping equality ignores that
+order, so the ordering tests inspect the emitted JSON with an ordered-pair
+hook.
+
+The retained COUNTS.md archive reports the four mutation outcomes below.
 
 | Mutation applied to `src/bond_cli/dispatch.py` | Result |
 |---|---|
@@ -35,7 +41,7 @@ mutation: flipping the guarded behaviour in `dispatch.py` turns them red.
 | human `status`: `min={minimum} max={maximum}` → `min={coverage.minimum}%` | 1 failure (`test_status_human_none_coverage_does_not_print_none`) — a literal `None%` prints to human status |
 | `_invoke_register_hook(register, registry)` → `except TypeError: register()` fallback | 1 failure (`test_register_gadgets_hook_body_typeerror_is_contained`) — a body `TypeError` is re-invoked as a zero-arg hook and escapes a misleading `TypeError: missing 1 required positional argument` |
 
-Each round-2 mutation was applied to `dispatch.py`, the named test turned red, and the change was reverted before the next run.
+The retained COUNTS.md archive reports that the named tests failed during each mutation and that the changes were reverted between runs.
 
 > Full-suite measurement from 2026-08-06 (113 passed, 100.00 %).
 > `uv run ruff check src/ scripts/ tests/`, `uv run ruff format --check src/

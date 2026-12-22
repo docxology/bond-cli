@@ -9,7 +9,8 @@ uv run --no-sync bond list
 uv run --no-sync bond status --json
 ```
 
-The lockfile installs the four dependencies from the copies in `vendor/`.
+`uv sync --locked` installs the four Bond layers from `vendor/`, along with
+the direct NumPy and PyYAML dependencies from the lockfile.
 The package supports Python 3.11 or later. The checkout selects Python 3.15.
 The full native test run requires Python 3.14 or later for generated
 provider annotations.

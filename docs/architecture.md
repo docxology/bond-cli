@@ -1,9 +1,9 @@
 # Architecture — bond-cli (THE FRONT DOOR)
 
 `bond-cli` is Layer 4 of PROJECT BOND: the single terminal surface an operator
-talks to. It owns four things and nothing else — **argument shaping**,
-**provider/registry loading**, **output formatting**, and **exit-code
-mapping**. Every substantive computation happens in a built sibling layer.
+talks to. It handles argument parsing, provider and registry loading,
+local report reconciliation, serialization, formatting, and exit-status
+mapping. It delegates the domain operations to the built sibling layers.
 
 ## Shape
 
@@ -17,8 +17,11 @@ console `bond` ──┘        │                             │
                           └─ CliError → stderr, exit 1
 ```
 
-The arrow is strictly one-way. No layer imports `bond_cli`; `bond_cli` imports
-no `infrastructure.*`.
+The diagram shows direct call paths. The [package dependencies](../pyproject.toml)
+also declare a locked local copy of `bond-utilities`, which the CLI includes
+in its dependency inventory. Direct CLI source uses the imported layers
+shown above. The source rule for `infrastructure.*` is checked by
+[the layer-contract test](../tests/test_hardening.py).
 
 ## Modules in `src/bond_cli/`
 
@@ -26,16 +29,16 @@ no `infrastructure.*`.
 |---|---|
 | `__init__.py` | Package identity. Assigns `__version__` **before** importing submodules, because `manuscript_variables` reads it as the `{{PACKAGE_VERSION}}` fallback during package init. Re-exports `dispatch` and `manuscript_variables`. |
 | `dispatch.py` | The whole front door: the command registries, twelve `cmd_*` handlers, film loading, gate-manifest reconciliation, tolerant gadget harvesting, the argparse surface, and `main() -> int`. |
-| `table.py` | `format_table(headers, rows) -> str` — fixed-width column alignment with **no ANSI**. Widths derive from header + cell text; columns join on two spaces; nothing is truncated or wrapped. Byte-identical for identical input (no terminal probing, no environment reads). |
+| `table.py` | `format_table(headers, rows) -> str` pads columns for rectangular input, using header and stringified cell widths. It joins columns with two spaces and preserves cell text. It adds no ANSI styling. |
 | `manuscript_variables.py` | The `{{TOKEN}}` map: identity from `docs/manuscript/config.yaml`, fleet counts from the coordinator/orchestrator registries, surface counts from `dispatch`'s own tuples. Persists to `output/variables/manuscript_variables.json` (sorted keys). |
 
 ### `dispatch.py` in detail
 
-**Registries — the single source of every surface number.**
+**Registries used for manuscript and dependency counts.**
 
 | Constant | Contents | Feeds |
 |---|---|---|
-| `COMMANDS` | the twelve verbs, in help order | `--help` ordering, `{{COMMANDS}}`, `{{COMMAND_COUNT}}` |
+| `COMMANDS` | declared verbs in help order | `{{COMMANDS}}`, `{{COMMAND_COUNT}}`; the parser registers help entries in `build_parser()` |
 | `JSON_COMMANDS` | verbs that accept `--json` (`roster-export` is JSON by construction, so it is deliberately absent) | `{{JSON_COMMANDS}}`, `{{JSON_COMMAND_COUNT}}` |
 | `DEPENDENCY_LAYERS` | the built siblings, Layer 0 → Layer 3 | `{{LAYER_NAMES}}`, `{{LAYER_COUNT}}` |
 | `GADGET_FILM_SLUGS` | override hook for the whole-fleet gadget sweep (empty ⇒ roster + reference film) | fast deterministic tests |
@@ -47,12 +50,12 @@ no `infrastructure.*`.
 given. `load_film(slug)` calls the frozen `load_provider` and converts a
 `DiscoveryError` into `CliError` (exit 1).
 
-**Gate-manifest reconciliation** — three small functions, each independently
-tested:
+**Gate-manifest reconciliation** — local report processing covered by the
+[manifest tests](../tests/test_hardening.py):
 
-1. `_manifest_rows()` → `{slug: row}` or `None`. Absent, unreadable, or
-   malformed manifest ⇒ `None`. It never raises; a broken manifest degrades the
-   front door to registry-only reporting rather than failing a command.
+1. `_manifest_rows()` → `{slug: row}` or `None`. An absent manifest or a failure
+   to read, parse, or index its rows produces `None`. The reader indexes
+   `packages` rows by their `package` field. An empty index is a valid result.
 2. `_measured_coverage(row)` → `float | None`. A measured `0.0` is a real
    measurement and is preserved; only a missing or non-numeric value (booleans
    included, since `bool` is an `int` subclass) becomes `None`.
@@ -62,7 +65,8 @@ tested:
 `_measured_roster()` composes them over the whole `ROSTER`, leaving records
 untouched where the manifest has no row. `cmd_whois` reports `measured` **only**
 for a film that actually has a row — a film missing from a partial manifest
-reports `null`, never registry defaults dressed up as a measurement.
+reports `null`, never registry defaults dressed up as a measurement. See [local JSON reports](usage.md#local-json-reports) for
+field names, registry fallback, and roster-export output behavior.
 
 **Tolerant gadget harvest.** `register_film_gadgets(registry, slug)` imports
 `<slug>.mission` with the film's `src/` temporarily on `sys.path` (always
@@ -149,8 +153,9 @@ with a traceback rather than being swallowed into a misleading exit code.
 1. Add the verb to `build_parser()` **and** to `COMMANDS` (and to
    `JSON_COMMANDS` if it takes `--json`).
 2. Add `cmd_<verb>(args) -> int` and wire it into `_handlers()`.
-3. Test in-process (`dispatch.main([...])` + `capsys`); add subprocess smoke if
-   it is an operator-facing entry point.
+3. Test in-process with `dispatch.main([...])` and `capsys`. Add subprocess
+   coverage for an operator-facing entry point and follow the
+   [documentation update checklist](AGENTS.md#key-conventions).
 4. If it introduces a countable fact, add the derivation to
    `manuscript_variables.build_tokens` and a row to `data/claim_ledger.yaml` —
    `tests/test_hardening.py` re-derives every ledger row from its named source,

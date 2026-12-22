@@ -17,7 +17,7 @@ Read
 
 | Surface | Rule |
 |---|---|
-| `src/bond_cli/dispatch.py` | Thin argparse front door. **No business logic** — every command delegates to a built layer (bond-api, bond-coordinator, bond-orchestrator). `COMMANDS`, `JSON_COMMANDS`, and `DEPENDENCY_LAYERS` are the single source of every surface count. |
+| `src/bond_cli/dispatch.py` | Parses and dispatches commands, loads providers, overlays gate-manifest rows for reports, gathers gadget metadata, serializes and formats CLI output, and maps handler outcomes to exit statuses. Delegate domain operations to bond-api, bond-coordinator, and bond-orchestrator. Derive command and dependency counts from `COMMANDS`, `JSON_COMMANDS`, and `DEPENDENCY_LAYERS`. |
 | `src/bond_cli/table.py` | Fixed-width alignment only. Never emit ANSI, never truncate, never probe the terminal. |
 | `src/bond_cli/manuscript_variables.py` | Token map from `docs/manuscript/config.yaml` + the coordinator/orchestrator/dispatch registries. Never a literal count. |
 | `scripts/` | Thin wrappers (sys.path bootstrap + argv forwarding) only. |

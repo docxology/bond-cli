@@ -28,7 +28,7 @@ shown above. The source rule for `infrastructure.*` is checked by
 | Module | What it computes |
 |---|---|
 | `__init__.py` | Package identity. Assigns `__version__` **before** importing submodules, because `manuscript_variables` reads it as the `{{PACKAGE_VERSION}}` fallback during package init. Re-exports `dispatch` and `manuscript_variables`. |
-| `dispatch.py` | The whole front door: the command registries, twelve `cmd_*` handlers, film loading, gate-manifest reconciliation, tolerant gadget harvesting, the argparse surface, and `main() -> int`. |
+| `dispatch.py` | The whole front door: the command registries, `cmd_*` handlers, film loading, gate-manifest reconciliation, tolerant gadget harvesting, the argparse surface, and `main() -> int`. |
 | `table.py` | `format_table(headers, rows) -> str` pads columns for rectangular input, using header and stringified cell widths. It joins columns with two spaces and preserves cell text. It adds no ANSI styling. |
 | `manuscript_variables.py` | The `{{TOKEN}}` map: identity from `docs/manuscript/config.yaml`, fleet counts from the coordinator/orchestrator registries, surface counts from `dispatch`'s own tuples. Persists to `output/variables/manuscript_variables.json` (sorted keys). |
 
@@ -102,41 +102,46 @@ names reports an empty result on stderr and returns 1. An unknown slug raises
 
 ## Relationship to the frozen `MissionProvider` contract
 
-**bond-cli ships no `mission.py` and implements no `MissionProvider`.** It is
-the fleet's pure *consumer* of that protocol; the providers live in the film
-packages and in bond-api's reference film. The front door touches the frozen
-surface at exactly these points:
+The [vendored bond-api protocol](../vendor/bond-api/src/bond_api/protocol.py)
+defines `MissionProvider` and owns the single-provider lifecycle through
+`run_mission`, which the CLI calls for `debrief`. The film packages and
+bond-api's reference film implement the provider contract. Keep its stages,
+fields, and interpretation of `success` consistent with that protocol. The
+[usage guide](usage.md#the-missionprovider-surface-it-consumes) shows the calls
+and fields used to format individual command results. The
+[API reference](api/README.md#delegated-interfaces) links the vendored owners
+of the interfaces. The [Bond API revision record](../vendor/bond-api/PROVENANCE.json)
+identifies the source of both the protocol and the
+[registry](../vendor/bond-api/src/bond_api/registry.py).
+The [registration fixtures](../tests/test_deepening.py) use temporary modules
+to check metadata conventions. The
+[standalone verification guide](standalone.md#verify-the-package) describes
+the scoped checks for this checkout. Each film package owns verification of
+its provider implementation.
 
-| Command | Frozen surface used |
-|---|---|
-| `brief` | `provider.brief() -> MissionBrief` (`film`, `codename`, `objectives`, optional `assets`/`constraints`) |
-| `recon` | `provider.recon(ReconRequest(goal=...)) -> ReconReport` (`findings`) |
-| `plan` | `provider.plan(brief) -> MissionPlan` (`steps`) |
-| `execute` | `provider.execute(plan) -> MissionOutcome` (`success`, `results`, `provenance`) |
-| `debrief` | `bond_api.protocol.run_mission(provider, request) -> Debrief` (all five stages) |
-| `gadgets` | `bond_api.registry.GadgetRegistry` (`register`, `lookup`, `gadgets_for`, `films`) |
-
-Because the CLI reads only these fields, a film package may deepen its internals
-freely and the front door needs no change. Conversely, **the front door must
-never add a stage, rename a field, or reinterpret `success`** — that would fork
-the protocol for the whole fleet.
-
-`bond run` is the one command that does not touch a provider directly: it
-resolves a mission from `bond_orchestrator.missions`, binds each package id to
-its real film adapter via `film_providers.load_film_providers`, falls back to
-the orchestrator's built-in deterministic provider on `FilmProviderError`,
-and hands the whole set to `MissionRunner`.
+For `bond run`, the vendored [mission registry](../vendor/bond-orchestrator/src/bond_orchestrator/missions.py)
+resolves the name and the [adapter loader](../vendor/bond-orchestrator/src/bond_orchestrator/film_providers.py)
+supplies each film adapter. If that loader raises `FilmProviderError`,
+the CLI asks the orchestrator for its [built-in provider](../vendor/bond-orchestrator/src/bond_orchestrator/providers.py).
+The [orchestrator runner](../vendor/bond-orchestrator/src/bond_orchestrator/runner.py)
+runs the mission and returns its report. The CLI prints the consolidated
+report and maps the aggregate pass result to status 0 or 1. The
+[orchestrator revision record](../vendor/bond-orchestrator/PROVENANCE.json) binds
+these vendored modules to their source revision.
 
 ## Exit-code contract
 
 | Code | Meaning |
 |---|---|
 | `0` | command succeeded |
-| `1` | command failure — unknown/malformed film (`CliError`), a non-passing `execute`/`debrief`/`run`, an empty gadget lookup |
-| `2` | argparse misuse, and an unknown mission name for `bond run` |
+| `1` | command failure, including a handled `CliError`, a non-passing `execute`/`debrief`/`run`, or a gadget lookup with no names |
+| `2` | invalid command arguments or an unknown mission name for `bond run` |
 
-`main()` catches only `CliError`; anything else is a genuine bug and propagates
-with a traceback rather than being swallowed into a misleading exit code.
+Argparse handles help and invalid arguments before dispatch. `main()` catches
+`CliError` from a handler, writes its diagnostic to stderr, and returns 1.
+[`cmd_run`](../src/bond_cli/dispatch.py) handles `UnknownMissionError` itself, writes its diagnostic to
+stderr, and returns 2. Other exceptions that handlers leave uncaught propagate
+to the caller.
 
 ## Forbidden patterns
 

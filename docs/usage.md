@@ -78,34 +78,37 @@ The [local report tests](../tests/test_deepening.py) check array and object
 shapes, output-file contents, and measured and unmeasured results.
 
 **Exit codes:** `0` success · `1` command failure (unknown/broken film, non-passing
-execute/debrief/run, empty or broken gadget lookup) · `2` argparse misuse or unknown
+execute/debrief/run, gadget lookup with no names) · `2` argparse misuse or unknown
 mission. Dispatch diagnostics go to **stderr**. A non-passing `execute`,
-`debrief`, or `run` can still write its result report to stdout. In particular `bond gadgets <film>` distinguishes three outcomes: an
-unknown slug raises the same "not available" `CliError` as `brief`/`plan`, a
-built-but-broken film is diagnosed to stderr (naming the exception) while still
-contributing 0 so a whole-fleet sweep never aborts, and a clean film with no
-gadgets keeps the empty-lookup message.
+`debrief`, or `run` can still write its result report to stdout.
+
+For `bond gadgets <film>`, an unknown slug produces the same "not available"
+diagnostic as `brief` and `plan`. A built film whose module fails to import
+produces an import diagnostic and supplies no names. A lookup with
+no names reports an empty result. Both diagnostics and empty results go to
+stderr. If registration raises after adding names, the CLI reports the error
+and can still print those names and return success. A fleet listing continues
+past individual import and registration errors.
 
 ## The MissionProvider surface it consumes
 
-`bond-cli` is the fleet's pure *consumer* of the frozen `bond-api` contract. It
-reads exactly these members and never extends them:
+`bond-cli` consumes the `bond-api` contract. These are the calls and fields
+used to build command output:
 
 | Stage | Call | Fields read |
 |---|---|---|
-| brief | `provider.brief()` | `film`, `codename`, `objectives`, optional `assets`, `constraints` |
+| brief | `provider.brief()` | `film`, `codename`, `objectives`, any `assets[].kind` / `.name` and `constraints[].kind` / `.detail` |
 | recon | `provider.recon(ReconRequest(goal=...))` | `findings[].label`, `.detail` |
 | plan | `provider.plan(brief)` | `steps[].name`, `.action` |
-| execute | `provider.execute(plan)` | `success`, `results`, `provenance` |
+| execute | `provider.execute(plan)` | `success`, `results`, `provenance.package_version` / `.seed` / `.input_hash` |
 | debrief | `bond_api.protocol.run_mission(provider, request)` | `outcome.success`, `lessons`; the CLI also reads `provider.film` and calls `provider.brief()` for `codename` |
 | gadgets | `bond_api.registry.GadgetRegistry` | `register`, `lookup`, `gadgets_for`, `films` |
 
-Films are located through `bond_api.discovery.load_provider` over
-`<bond root>/<slug>/src` and `<bond root>/bond-api/films`. Gadget discovery
-tolerates every registration convention the fleet uses (hook arities, a module
-`GADGETS` dict or factory, a module-level `GadgetRegistry`, provider-bound
-registration); a film that fails to import contributes zero rather than
-aborting a fleet-wide sweep.
+`bond-cli` passes the existing provider directories to `load_provider`:
+`<bond root>/<slug>/src` and `<bond root>/bond-api/films`. Gadget metadata can
+come from a zero- or one-argument registration hook, a module `GADGETS` dict or
+factory, a module-level `GadgetRegistry`, or registration when a provider
+instance is constructed.
 
 ## Run commands
 
@@ -127,7 +130,7 @@ the SABLE contract demonstration.
 | Path | Description |
 |---|---|
 | `src/bond_cli/__init__.py` | Package identity; assigns `__version__` before submodule import (the `{{PACKAGE_VERSION}}` fallback) |
-| `src/bond_cli/dispatch.py` | The front door: command registries, twelve `cmd_*` handlers, film loading, gate-manifest reconciliation, tolerant gadget harvest, argparse surface, `main() -> int` |
+| `src/bond_cli/dispatch.py` | The front door: command registries, `cmd_*` handlers, film loading, gate-manifest reconciliation, tolerant gadget harvest, argparse surface, `main() -> int` |
 | `src/bond_cli/table.py` | `format_table` — fixed-width, ANSI-free, byte-stable table rendering |
 | `src/bond_cli/manuscript_variables.py` | `{{TOKEN}}` map from `docs/manuscript/config.yaml` + the coordinator/orchestrator/dispatch registries; persists `output/variables/manuscript_variables.json` |
 | `scripts/bond.py` | Thin `sys.path` bootstrap → `dispatch.main` |
@@ -135,7 +138,7 @@ the SABLE contract demonstration.
 
 ## Dependencies (all built, wired via pyproject `[tool.uv.sources]` path sources)
 
-- `bond-utilities` (Q-BRANCH) — ciphers, codenames, clocks, deterministic RNG; loaded transitively by film providers
+- `bond-utilities` (Q-BRANCH) — vendored shared utility layer; a provider's imports depend on its package
 - `bond-api` (THE PROTOCOL) — frozen `MissionProvider` contract, discovery, `GadgetRegistry`
 - `bond-coordinator` (MISSION CONTROL) — the roster (`ROSTER`) and suite status
 - `bond-orchestrator` (DAG 00) — canned missions, `MissionRunner`, film adapters

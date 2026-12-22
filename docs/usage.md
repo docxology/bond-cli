@@ -30,7 +30,7 @@ Every other package in the suite maps a *film* to software. This one maps the
 *franchise's operational frame*: an operator receives a briefing, walks a
 mission through its stages, runs a multi-part operation, and gets a status
 board back. `bond-cli` is the desk that grammar happens at — one verb, one
-target, one exit code — for all 27 films at once. Its own concept is the front
+target, one exit code — for the registered roster. Its own concept is the front
 door itself: uniform access to heterogeneous capability, which is exactly what
 a fleet of standalone packages otherwise lacks.
 
@@ -38,7 +38,7 @@ a fleet of standalone packages otherwise lacks.
 
 | Command | Delegates to | Action |
 |---|---|---|
-| `bond list [--json]` | `bond_coordinator.registry` | print all 27 films (rank, slug, title, year, codename) |
+| `bond list [--json]` | `bond_coordinator.registry` | print the registered roster (rank, slug, title, year, codename) |
 | `bond brief <film>` | `bond_api` provider | print a film's `MissionBrief` |
 | `bond recon <film> [goal]` | `bond_api` provider | print a film's recon findings |
 | `bond plan <film>` | `bond_api` provider | print a film's `MissionPlan` steps |
@@ -53,6 +53,29 @@ a fleet of standalone packages otherwise lacks.
 
 `list`/`status`/`missions`/`whois` accept `--json`; `roster-export` is JSON by
 construction. Human tables are color-safe (fixed-width alignment, no ANSI).
+
+### Local JSON reports
+
+`bond list --json` prints an array in coordinator registry order. Each row
+has `rank`, `slug`, `film`, `year`, and `codename`. The live registry
+determines the row count.
+
+`bond status --json` prints a `bond-cli-status` object with
+`schema_version`, `total`, `counts_by_status`, `coverage`, `blocked`,
+and `measured`. Measured rows from a usable gate manifest are applied to
+matching registry entries. A partial manifest leaves other entries as
+declared in the registry. When the manifest is absent or the reader
+cannot read, parse, or index its package rows, the command falls back
+to the registry and reports `measured: false`. The coverage summary uses
+`null` for mean, minimum, and maximum when none is known.
+
+`bond roster-export` writes a `bond-cli-roster-export` object with
+`schema_version`, `total`, and `packages`, using the same registry and
+manifest rules. With `--output PATH`, it writes JSON to the file,
+replacing an existing file, and prints the path to stdout. Without the
+option, the JSON goes to stdout. All three reports sort JSON object keys.
+The [local report tests](../tests/test_deepening.py) check array and object
+shapes, output-file contents, and measured and unmeasured results.
 
 **Exit codes:** `0` success · `1` command failure (unknown/broken film, non-passing
 execute/debrief/run, empty or broken gadget lookup) · `2` argparse misuse or unknown

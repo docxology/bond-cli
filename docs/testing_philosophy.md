@@ -5,12 +5,9 @@ providers, real files, and real subprocesses.
 
 ## Why a CLI in particular must not be mocked
 
-The front door's entire job is wiring. Its value is the claim "this verb really
-reaches that layer and really returns that exit code". A mocked provider or a
-stubbed registry would test the wiring against a facsimile of itself — the
-test would pass at exactly the moment the wiring broke. So every test drives
-`bond_cli.dispatch.main(argv)` (or a real subprocess) and lets the call travel
-all the way into `bond_api`, `bond_coordinator`, and `bond_orchestrator`.
+The CLI tests use in-process dispatch or a real subprocess to exercise
+routing and exit statuses. The suite also tests token hydration, fixture
+isolation, and vendor provenance directly.
 
 ## Zero-mock policy
 
@@ -50,6 +47,7 @@ the runner are all real.
 | `test_hardening.py` | The Phase-5 edges: measured `0.0` coverage preserved, non-numeric/boolean coverage rejected, partial manifests (unmeasured films keep registry records and report `measured: null`), malformed and package-key-less manifests, the unmeasured `roster-export` branch, a film that raises on import, optional `MissionBrief` sections, the token↔registry contract, and the claim ledger re-derived from its named sources. |
 | `test_manuscript_variables.py` | Token hydration: identity from config, defaults when config is absent or malformed, persistence round-trip, and a sweep asserting every `{{TOKEN}}` used in the numbered manuscript sections resolves. |
 | `test_scripts_smoke.py` | The thin `scripts/` wrappers as real subprocesses, proving the operator-facing entry points work outside the pytest process. |
+| [`test_vendor_provenance.py`](../tests/test_vendor_provenance.py) | Runs the vendor provenance checker as a subprocess. |
 
 ## Pin ambient state
 
@@ -64,37 +62,44 @@ whole phase purely because a manifest happened to exist in the workspace.
 
 ## Determinism
 
-Fixed-seed providers, canonical ordering (roster order, sorted JSON keys), and
-no wall-clock in any persisted artifact make repeated runs byte-stable. Tests
-assert real values, never timestamps; `test_status_json` asserts that no
-`generated_at` key exists.
+The [subprocess checks](../tests/test_scripts_smoke.py) compare the bytes
+from two invocations of the status and roster-export commands using the
+same inputs. A [separate status test](../tests/test_deepening.py) checks
+that the response omits `generated_at`. Manifest-dependent tests isolate that file in a
+temporary directory.
 
-The sorted-keys half of that claim needs asserting against **raw text**. Every
-`assert json.loads(out)[...] == ...` in this suite parses into a dict first,
-which discards key order — for a whole phase all six `sort_keys=True` sites
-could be flipped to `False` with the suite still green. `test_contracts.py`
-captures key order with `object_pairs_hook` before any dict exists, and pins
-each handler's literal construction order so a passing assertion proves the
-sort happened rather than coinciding with insertion order.
+Python dictionaries preserve insertion order. Mapping equality ignores
+order, so the [contract tests](../tests/test_contracts.py) capture the
+emitted key sequence using `object_pairs_hook` and check it separately.
 
 ## Coverage is not verification
 
-`dispatch.py` sat just under 100 % with three `return 0 if <predicate> else 1`
-expressions whose non-zero arm no test ever reached: coverage.py emits no
-branch arc for a conditional expression, so replacing all three with a bare
-`return 0` left the suite green. Percentage measures execution, not
-falsifiability. Where a claim is load-bearing — exit codes, key ordering — the
-test is checked by mutating the code it guards and confirming it goes red; the
-mutation table lives in [`_generated/COUNTS.md`](_generated/COUNTS.md).
+Coverage measures execution. Dedicated assertions check the returned
+exit codes, emitted key order, and other interface results. The
+[dated coverage archive](_generated/COUNTS.md) attributes earlier
+mutation results to their historical record.
 
 ## Coverage
 
-Follow the [standalone verification commands](standalone.md#verify-the-package)
-for the scoped checks. That invocation uses `--no-cov`. The full-suite coverage
-target is at least 90% for line and branch coverage on `src/`. Subprocess smoke
-does not contribute to this figure. The in-process suite also covers the
-persistent behaviour exercised by the smoke checks.
+Use the [standalone verification commands](standalone.md#verify-the-package)
+for the scoped checks. Their pytest invocation uses `--no-cov`.
 
-[`_generated/COUNTS.md`](_generated/COUNTS.md) retains a dated measurement. To
-report current counts and coverage, run the full suite with coverage and
-record the source revision, date, command, and scope.
+In the prepared native environment, use the repository's locked
+development dependencies and the Python version described by the
+[installation guide](standalone.md). From the repository root, run the
+full suite with branch coverage and a machine-readable report.
+
+```sh
+uv sync --locked --extra dev
+uv run --no-sync pytest tests/ --cov=src --cov-branch \
+  --cov-fail-under=90 --cov-report=json:coverage.json
+```
+
+The [coverage configuration](../pyproject.toml) excludes package
+initializers and applies the 90% floor to one total for measured
+statements and branch opportunities. The configured report measures
+execution recorded by the test process.
+
+[_generated/COUNTS.md](_generated/COUNTS.md) records a dated measurement.
+Record the source revision, date, command, scope, and report when citing
+a new run.

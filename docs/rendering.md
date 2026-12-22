@@ -21,19 +21,22 @@ The render uses Git, uv, Pandoc 3.1.11.1, matching
 [pandoc-crossref](https://github.com/lierdakil/pandoc-crossref/releases/tag/v0.3.17.0c),
 XeLaTeX, and the TeX Live packages in the
 [template run guide](https://github.com/docxology/template/blob/87704feae0a4490ef7dad9c931d268e8c30273c2/docs/RUN_GUIDE.md).
-Run these commands from the bond-cli checkout. The runner executes the
-project hydrator in a detached worktree under its own `projects/working/`
-directory.
+Run these commands from the bond-cli checkout after committing the manuscript
+and source changes you want to render. Check that `git status --short` prints
+nothing. The renderer uses the chosen commit in a detached worktree under
+`projects/working/`. Pending changes in the original checkout stay outside
+that worktree.
 
 ```sh
 bond_cli_source="$PWD"
+bond_cli_revision="$(git -C "$bond_cli_source" rev-parse HEAD)"
 git clone https://github.com/docxology/template.git ../bond-cli-renderer
 cd ../bond-cli-renderer
 git checkout --detach 87704feae0a4490ef7dad9c931d268e8c30273c2
 uv sync --locked --no-dev
 mkdir -p projects/working
 bond_cli_checkout="$PWD/projects/working/bond-cli"
-git -C "$bond_cli_source" worktree add --detach "$bond_cli_checkout" HEAD
+git -C "$bond_cli_source" worktree add --detach "$bond_cli_checkout" "$bond_cli_revision"
 (
   cd "$bond_cli_checkout"
   uv sync --locked

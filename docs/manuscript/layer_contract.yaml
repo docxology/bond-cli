@@ -9,14 +9,14 @@ layers:
       - "Routes verbs to built layers; no business logic implemented here"
       - "Loads films via the FROZEN bond_api discovery contract"
       - "Consumes the MissionProvider protocol; never implements or extends it"
-      - "COMMANDS / JSON_COMMANDS / DEPENDENCY_LAYERS are the single source of every surface count"
-      - "Gate-manifest reconciliation reports measurements only where a row exists"
-      - "Deterministic output: roster order, sorted JSON keys, no wall-clock fields"
+      - "COMMANDS / JSON_COMMANDS / DEPENDENCY_LAYERS supply the declared CLI and dependency counts"
+      - "Status reconciliation overlays matching package rows from the aggregate gate manifest and preserves unmatched registry records"
+      - "Reporting on unchanged inputs uses roster order and sorted JSON keys. The status snapshot carries no wall-clock field"
   src/bond_cli/table.py:
     role: "Color-safe table rendering"
     rules:
-      - "Fixed-width alignment only; never emits ANSI escape sequences"
-      - "Never truncates or wraps a cell; byte-identical for identical input"
+      - "Fixed-width alignment; inserts no ANSI styling"
+      - "Preserves cell text without truncation or wrapping; renders identical text for identical rectangular input"
       - "No terminal-width probing and no environment reads"
   src/bond_cli/manuscript_variables.py:
     role: "Manuscript token map"
@@ -24,17 +24,18 @@ layers:
       - "Identity + paper version tokens from docs/manuscript/config.yaml (PyYAML)"
       - "Fleet tokens from the coordinator ROSTER and orchestrator MISSION_NAMES"
       - "Surface tokens from dispatch.COMMANDS / JSON_COMMANDS / DEPENDENCY_LAYERS"
-      - "Never emits a wall-clock value or a literal count"
+      - "Derives registry counts without reading the wall-clock"
   scripts:
     role: "Thin wrappers"
     rules:
-      - "sys.path bootstrap + argv forwarding only"
+      - "bond.py bootstraps the source path and forwards argv to dispatch.main"
 
 cross_cutting:
   - "Delegates to bond-utilities / bond-api / bond-coordinator / bond-orchestrator; never re-implements their logic"
   - "No infrastructure.* imports anywhere in src/ or scripts/"
   - "Zero mocks in tests; real subprocess, real film providers, real tmp packages, real manifests"
-  - "Tests pin dispatch.GATE_MANIFEST so ambient fleet state cannot change the result"
-  - "Gate >= 90% line+branch coverage on src/"
+  - "Branch-specific in-process manifest tests pin dispatch.GATE_MANIFEST to temporary files or absent paths"
+  - "The prepared full-suite coverage command in docs/testing_philosophy.md enables branch measurement on src and applies the configured 90% combined floor"
+  - "The scoped checks in docs/standalone.md run with coverage disabled"
   - "Exit codes: 0 success, 1 command failure, 2 argparse misuse / unknown mission"
-  - "Every countable claim is a manuscript token and a re-derived data/claim_ledger.yaml row"
+  - "The package and fleet count claims are manuscript tokens with re-derived data/claim_ledger.yaml values"

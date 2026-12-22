@@ -7,12 +7,12 @@ For JSON fields and Python entry points, see the [API reference](api/README.md).
 ```mermaid
 flowchart TD
     accTitle: bond-cli verb-first command dispatch across BOND suite layers
-    accDescr: Terminal argv enters dispatch.py, which routes roster and gate queries to bond-coordinator, single-film lifecycle stages and gadget lookups to bond-api discovery, and multi-film DAG runs to bond-orchestrator, formatting deterministic tables or JSON via table.py with strict exit codes.
+    accDescr: Terminal argv enters dispatch.py. It routes roster and gate queries to bond-coordinator, loads providers for film stages, registers gadget metadata from film modules, and routes multi-film runs to bond-orchestrator. Commands print plain text, tables, or JSON to stdout and diagnostics to stderr.
     I["CLI argv: bond verb, film or mission target and --json or --output flags"]
     G0["dispatch.py · bond_coordinator<br/>list, status, whois and roster-export (+ gate manifest)"]
-    G1["dispatch.py · bond_api<br/>brief, recon, plan, execute, debrief and gadgets via load_provider"]
+    G1["dispatch.py · bond_api<br/>brief, recon, plan, execute and debrief via load_provider<br/>gadgets via module discovery and GadgetRegistry"]
     G2["dispatch.py · bond_orchestrator<br/>missions and end-to-end DAG run"]
-    O["table.py and dispatch.py<br/>Color-safe fixed-width tables or key-sorted JSON on stdout; exit code 0, 1 or 2"]
+    O["stdout: plain text, tables, or JSON<br/>stderr: diagnostics<br/>Exit code: 0, 1, or 2"]
 
     I --> G0
     I --> G1
@@ -77,9 +77,9 @@ option, the JSON goes to stdout. All three reports sort JSON object keys.
 The [local report tests](../tests/test_deepening.py) check array and object
 shapes, output-file contents, and measured and unmeasured results.
 
-**Exit codes:** `0` success · `1` command failure (unknown/broken film, non-passing
-execute/debrief/run, gadget lookup with no names) · `2` argparse misuse or unknown
-mission. Dispatch diagnostics go to **stderr**. A non-passing `execute`,
+**Exit codes:** `0` success · `1` command failure (film discovery error,
+non-passing execute/debrief/run, gadget lookup with no names) · `2` argparse
+misuse or unknown mission. Dispatch diagnostics go to **stderr**. A non-passing `execute`,
 `debrief`, or `run` can still write its result report to stdout.
 
 For `bond gadgets <film>`, an unknown slug produces the same "not available"
@@ -108,7 +108,9 @@ used to build command output:
 `<bond root>/<slug>/src` and `<bond root>/bond-api/films`. Gadget metadata can
 come from a zero- or one-argument registration hook, a module `GADGETS` dict or
 factory, a module-level `GadgetRegistry`, or registration when a provider
-instance is constructed.
+instance is constructed. The CLI runs the registration hook before merging
+the module metadata. Within a film, a later registration for the same name
+replaces its stored value and preserves the other names.
 
 ## Run commands
 

@@ -69,8 +69,9 @@ reports `null`, never registry defaults dressed up as a measurement. See [local 
 field names, registry fallback, and roster-export output behavior.
 
 **Tolerant gadget harvest.** `register_film_gadgets(registry, slug)` imports
-`<slug>.mission` with the film's `src/` temporarily on `sys.path` (always
-removed in a `finally`) and accepts every convention the fleet actually uses:
+`<slug>.mission` using the existing provider directories. It removes the
+search paths it inserted in a `finally` block. It handles the following
+sources of gadget metadata.
 
 | Convention | Handling |
 |---|---|
@@ -79,7 +80,11 @@ removed in a `finally`) and accepts every convention the fleet actually uses:
 | module `GADGETS` dict | registered directly |
 | module `GADGETS` callable factory | invoked, then registered |
 | module `GADGETS` = `bond_api.GadgetRegistry` | copied entry-by-entry via `lookup` |
-| gadgets bound in `MissionProvider.__init__` | provider constructed when the shelf looks empty, then the module re-read |
+| gadgets bound in `MissionProvider.__init__` | when `GADGETS` supplies no nonempty `gadgets_for(slug)` result, the CLI constructs the provider if a class is present and checks the module attribute again |
+
+The CLI calls the hook first and then merges the module metadata. A later
+registration for the same name in that film replaces its stored value. The
+other names and the original position of the replaced name are preserved.
 
 The hook's arity is read from its signature rather than guessed by catching a
 `TypeError` on the registry call — a hook whose **body** raises `TypeError`
@@ -87,17 +92,13 @@ would otherwise be misread as a zero-arg hook and re-invoked with no argument,
 escaping a misleading `TypeError: missing 1 required positional argument` and
 aborting the sweep.
 
-A film that raises on import contributes `0`, and a film whose hook body raises
-after import also contributes `0`. Those broad `try`/`except Exception` blocks
-are deliberate and are the documented contract: a whole-fleet `bond gadgets`
-sweep must never be aborted by one unbuilt or broken film. Each one prints a
-diagnostic to **stderr** naming the exception (so an operator can tell a broken
-film apart from an empty shelf) while the sweep continues; stdout carries only
-the registry result. `cmd_gadgets` distinguishes the three single-film outcomes:
-an unknown slug raises `CliError` (stderr, exit 1, same wording as `brief`),
-a built-but-broken film is diagnosed on stderr, and a clean film with no
-gadgets keeps the empty-lookup message — now on stderr too, so a caller piping
-stdout into a parser never receives error text as data.
+Import and registration errors emit a diagnostic on stderr and let a fleet
+listing continue. A failed import supplies no names. A registration failure
+returns zero from `register_film_gadgets` and leaves any metadata already
+registered in place. `cmd_gadgets` reads the registry after the call, so it
+can still print those names on stdout and return success. A lookup with no
+names reports an empty result on stderr and returns 1. An unknown slug raises
+`CliError` with the same diagnostic as `brief`.
 
 ## Relationship to the frozen `MissionProvider` contract
 

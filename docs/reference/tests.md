@@ -15,6 +15,8 @@ Zero mocks; real providers, real files, real subprocesses.
   import, optional brief sections, the token↔registry contract, the claim ledger.
 - `test_manuscript_variables.py` — token map + live manuscript cross-reference.
 - `test_scripts_smoke.py` — subprocess smoke of the `scripts/` entry points.
+- [`test_vendor_provenance.py`](../../tests/test_vendor_provenance.py) — runs
+  `scripts/vendor.py --check` in a subprocess to verify the vendored copies.
 
 Follow the [scoped verification commands](../standalone.md#verify-the-package)
 and the [testing philosophy](../testing_philosophy.md).

@@ -38,6 +38,7 @@ import argparse
 import importlib
 import inspect
 import json
+import math
 import sys
 from collections.abc import Callable, Sequence
 from pathlib import Path
@@ -150,8 +151,13 @@ def _fmt_brief(brief: Any) -> str:
 
 def _fmt_value(value: Any) -> str:
     if isinstance(value, (dict, list, tuple)):
-        return json.dumps(value, sort_keys=True, default=str)
+        return json.dumps(value, sort_keys=True, default=str, allow_nan=False)
     return str(value)
+
+
+def _dump_json(payload: Any) -> str:
+    """Render a CLI JSON payload strictly (RFC 8259: never emit NaN/Infinity)."""
+    return json.dumps(payload, indent=2, sort_keys=True, allow_nan=False)
 
 
 # --------------------------------------------------------------------------- #
@@ -165,7 +171,7 @@ def cmd_list(args: argparse.Namespace) -> int:
 
     if args.json:
         print(
-            json.dumps(
+            _dump_json(
                 [
                     {
                         "rank": rec.rank,
@@ -175,9 +181,7 @@ def cmd_list(args: argparse.Namespace) -> int:
                         "codename": rec.codename,
                     }
                     for rec in ROSTER
-                ],
-                indent=2,
-                sort_keys=True,
+                ]
             )
         )
         return 0
@@ -292,7 +296,11 @@ def _measured_coverage(row: dict[str, Any]) -> float | None:
     value = row.get("coverage")
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
-    return float(value)
+    try:
+        number = float(value)
+    except OverflowError:
+        return None
+    return number if math.isfinite(number) else None
 
 
 def _manifest_rows() -> dict[str, dict[str, Any]] | None:
@@ -353,7 +361,7 @@ def cmd_status(args: argparse.Namespace) -> int:
     status = build_status(roster=roster) if roster is not None else build_status()
     if args.json:
         print(
-            json.dumps(
+            _dump_json(
                 {
                     "manifest": "bond-cli-status",
                     "schema_version": 1,
@@ -375,9 +383,7 @@ def cmd_status(args: argparse.Namespace) -> int:
                         for blocked in status.blocked_packages
                     ],
                     "measured": roster is not None,
-                },
-                indent=2,
-                sort_keys=True,
+                }
             )
         )
         return 0
@@ -406,7 +412,7 @@ def cmd_missions(args: argparse.Namespace) -> int:
 
     if args.json:
         print(
-            json.dumps(
+            _dump_json(
                 [
                     {
                         "name": name,
@@ -414,9 +420,7 @@ def cmd_missions(args: argparse.Namespace) -> int:
                         "chain": " → ".join(MISSIONS[name].package_ids()),
                     }
                     for name in MISSION_NAMES
-                ],
-                indent=2,
-                sort_keys=True,
+                ]
             )
         )
         return 0
@@ -474,7 +478,7 @@ def cmd_whois(args: argparse.Namespace) -> int:
         "measured": measured,
     }
     if args.json:
-        print(json.dumps(payload, indent=2, sort_keys=True))
+        print(_dump_json(payload))
         return 0
 
     print(
@@ -514,15 +518,13 @@ def cmd_roster_export(args: argparse.Namespace) -> int:
         from bond_coordinator.registry import ROSTER
 
         roster = ROSTER
-    payload = json.dumps(
+    payload = _dump_json(
         {
             "manifest": "bond-cli-roster-export",
             "schema_version": 1,
             "total": len(roster),
             "packages": _roster_payload(roster),
-        },
-        indent=2,
-        sort_keys=True,
+        }
     )
     if args.output:
         target = Path(args.output)
@@ -561,6 +563,19 @@ def _invoke_register_hook(register: Callable[..., Any], registry: Any) -> None:
         register()
 
 
+def _rollback_gadgets(registry: Any, slug: str, snapshot: dict[str, Any]) -> None:
+    """Restore ``slug``'s registry entries after a partially failed registration.
+
+    A film's hook may register gadgets and then raise; leaving those entries in
+    a shared registry would make the broken film look healthy. Other films'
+    entries are untouched.
+    """
+    if registry.gadgets_for(slug):
+        registry.drop_film(slug)
+    if snapshot:
+        registry.register(slug, snapshot)
+
+
 def register_film_gadgets(registry: Any, slug: str) -> int:
     """Import ``slug``'s mission module and register its gadgets (real discovery).
 
@@ -585,7 +600,9 @@ def register_film_gadgets(registry: Any, slug: str) -> int:
                 file=sys.stderr,
             )
             return 0
-        before = len(registry.gadgets_for(slug))
+        before = {
+            name: registry.lookup(slug, name) for name in registry.gadgets_for(slug)
+        }
 
         try:
             # 1) the register_gadgets hook exists in either arity.
@@ -620,12 +637,13 @@ def register_film_gadgets(registry: Any, slug: str) -> int:
                 elif isinstance(gadgets, dict):
                     registry.register(slug, gadgets)
         except Exception as exc:
+            _rollback_gadgets(registry, slug, before)
             print(
                 f"bond: gadget discovery: {slug!r} failed to register: {exc}",
                 file=sys.stderr,
             )
             return 0
-        return len(registry.gadgets_for(slug)) - before
+        return len(registry.gadgets_for(slug)) - len(before)
     finally:
         for entry in inserted:
             sys.path.remove(entry)  # we inserted each; guaranteed present

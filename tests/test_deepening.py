@@ -83,7 +83,13 @@ def test_whois_human(capsys):
     assert "built" in out
 
 
-def test_whois_json(capsys):
+def test_whois_json(capsys, monkeypatch, tmp_path):
+    films_dir = tmp_path / "goldfinger" / "src" / "goldfinger"
+    films_dir.mkdir(parents=True)
+    (films_dir / "mission.py").write_text(
+        "class MissionProvider:\n    pass\n", encoding="utf-8"
+    )
+    monkeypatch.setattr(dispatch, "BOND_ROOT", tmp_path)
     code, out, _ = _run(capsys, ["whois", "goldfinger", "--json"])
     assert code == 0
     data = json.loads(out)

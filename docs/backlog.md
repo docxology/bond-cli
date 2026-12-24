@@ -16,129 +16,16 @@ against the tree while writing this file.
 
 ## Open work
 
-### Correctness
-
-**C1 — `bond gadgets <film>` collapses three different outcomes into one
-message and one exit code.**
-
-`register_film_gadgets` swallows every import exception
-(`src/bond_cli/dispatch.py:550-553`, `except Exception: return 0`) and
-`cmd_gadgets` reports any empty result identically
-(`src/bond_cli/dispatch.py:618-622`). Measured today, all three of these print
-`no gadgets registered for film '<slug>'` and exit 1:
-
-| Invocation | Actual condition |
-|---|---|
-| `gadgets definitely_not_a_film` | the film does not exist |
-| `gadgets die_another_day` | film exists, `import die_another_day.mission` raises `ModuleNotFoundError: No module named 'scipy'` |
-| `gadgets sable` | film imports cleanly and genuinely registers no gadgets |
-
-The same blindness hides in the fleet sweep: a bare `bond gadgets` lists 22 of
-28 slugs, and nothing distinguishes the five films with no gadgets from
-`die_another_day`, which is broken in this package's environment. An operator
-cannot tell a missing dependency from an empty shelf.
-
-*Done looks like:* an unknown slug raises `CliError` (exit 1, message on stderr,
-same wording as `brief`/`plan`); an import failure emits a diagnostic on stderr
-naming the exception while still contributing 0 so the fleet sweep never aborts
-(the existing tolerance contract, unchanged); a clean film with no gadgets keeps
-today's message. Update the exit-code line in `README.md:44-46` and
-`docs/manuscript/02_methodology.md:40` if the wording changes, and add a test that
-distinguishes the three cases.
-
-*Demonstrate:*
-```bash
-uv run python scripts/bond.py gadgets definitely_not_a_film   # "not available", stderr, rc 1
-uv run python scripts/bond.py gadgets die_another_day 2>&1 >/dev/null   # names scipy
-uv run python scripts/bond.py gadgets sable                   # unchanged, rc 1
-uv run python scripts/bond.py gadgets >/dev/null              # rc 0, stdout unchanged
-```
-
-**C2 — the two `gadgets` failure messages go to stdout, not stderr.**
-
-`src/bond_cli/dispatch.py:621` and `:628` `print(...)` to stdout. Every other
-failure path in the package writes to stderr — the `CliError` handler at
-`:707`, the unknown-mission path at `:258`. A caller piping `bond gadgets
-<film>` into a parser receives the error text as if it were data.
-
-*Done looks like:* both messages carry `file=sys.stderr`; stdout on a failed
-gadget lookup is empty.
-
-*Demonstrate:* `uv run python scripts/bond.py gadgets sable 2>/dev/null` prints
-nothing and exits 1.
-
-### Verification
-
-**V1 — the "byte-identical repeat run" claim is not bound by any test.**
-
-`docs/manuscript/02_methodology.md:34` ("two runs against an unchanged fleet are
-byte-identical"), `docs/manuscript/03_results.md:24`, and
-`docs/manuscript/06_reproducibility.md:11` all assert it. I confirmed it holds by
-hand today (`roster-export` twice and `status --json` twice, `cmp` clean both
-times), but no test asserts it. Adding a `"generated_at": time.time()` field to
-any JSON payload would keep the entire suite green and coverage at 100 %,
-because the new line is *executed* — coverage measures execution, not
-falsifiability. This is the same class of hollow gate the audit found in the
-sorted-keys contract.
-
-*Done looks like:* a test in `tests/test_contracts.py` that invokes at least
-`status --json` and `roster-export` twice in separate subprocesses (pinning
-`GATE_MANIFEST` so ambient fleet state cannot move) and asserts the raw bytes
-are equal — verified by mutation: inject a wall-clock field into a payload and
-watch the test go red, then record the mutation in
-`docs/_generated/COUNTS.md`'s mutation table alongside the two already there.
-
-*Demonstrate:* `uv run pytest tests/test_contracts.py -k byte_identical -v`
-
-**V2 — the `bond` console-script entry point is never exercised.**
-
-`pyproject.toml:38-39` declares `bond = "bond_cli.dispatch:main"`.
-`README.md:93-94`, `AGENTS.md:57`, and `docs/manuscript/05_experimental_setup.md:4`
-all claim it is identical to the `scripts/bond.py` bootstrap and returns the
-same exit codes. `tests/test_scripts_smoke.py` invokes only `scripts/bond.py`
-(six tests, all via `_run_script`). Renaming `main`, or mistyping the target
-string in `pyproject.toml`, breaks the installed CLI and fails nothing.
-
-*Done looks like:* a smoke test that runs the installed `bond` console script
-in a subprocess for at least one command and asserts its stdout and returncode
-match `scripts/bond.py` for the same argv.
-
-*Demonstrate:* `uv run pytest tests/test_scripts_smoke.py -k console -v`
-
-**V3 — `docs/manuscript/layer_contract.yaml` is prose, not a gate.**
-
-Several of its `cross_cutting:` rules are genuinely enforced by tests (sorted
-JSON keys, no ANSI, exit codes, the re-derived claim ledger). Three are not
-enforced anywhere and are true today only by inspection:
-
-- "No `infrastructure.*` imports anywhere in `src/` or `scripts/`"
-  (also `AGENTS.md:33`, `src/AGENTS.md:25`) — verified clean today by
-  `grep -rn infrastructure src/ scripts/`, which matches only the prose rule
-  itself.
-- "Never emits a wall-clock value" (`dispatch.py` and
-  `manuscript_variables.py` rows) — verified clean today by
-  `grep -rn "import time|datetime|\.now\(\)" src/ scripts/` → no matches.
-- "No terminal-width probing and no environment reads" (`table.py` row) — same
-  grep, no `os.environ` / `getenv` / `shutil.get_terminal_size` in `src/`.
-
-*Done looks like:* one test that reads `docs/manuscript/layer_contract.yaml` and
-asserts these three mechanically checkable rules against the `src/` and
-`scripts/` sources, so adding `import datetime` to `dispatch.py` fails the
-suite instead of silently falsifying the manuscript.
-
-*Demonstrate:* `uv run pytest tests/test_hardening.py -k layer_contract -v`
+Round-2 findings C1, C2, V1, V2, and V3 are closed; see the Round-2
+section below for the fixes and their named regression tests. The remaining
+open work is the extension items below.
 
 ### Documentation
 
-None open. Checked: every measured figure in the package lives only in
-`docs/_generated/COUNTS.md` (`grep -rn "99\.55|partial branch|103|100 %"` across
-`docs/`, `manuscript/`, `README.md`, `AGENTS.md`, `tests/AGENTS.md`,
-`src/AGENTS.md` finds no figure quoted elsewhere); COUNTS.md's numbers match the
-run recorded above; the "next steps" prose in `README.md:137`, `AGENTS.md:77`,
-and `docs/README.md:25` are pointers to this file rather than duplicated
-backlogs; and the four documentation defects the audit raised (the singular-vs-
-two partial branch contradiction and the mislabelled `dispatch.py:588` branch)
-are corrected in the current COUNTS.md.
+None open. Every measured figure in the package lives only in
+`docs/_generated/COUNTS.md`; the "next steps" prose in `README.md`,
+`AGENTS.md`, and `docs/README.md` points to this file rather than duplicating
+a backlog.
 
 ### Extension
 
@@ -193,7 +80,7 @@ with a test asserting every entry of `COMMANDS` appears in the generated text.
   tolerates every registration convention the fleet uses and returns 0 for a
   film that fails to import, so one broken film cannot abort a fleet sweep. Do
   not narrow this to "raise on import error" — the whole-fleet sweep depends on
-  it. C1 above adds a *diagnostic*, not an abort.
+  it. Gadget discovery reports a *diagnostic*, not an abort.
 - **The fleet sweep imports every film module, and that is fine.** A bare
   `bond gadgets` imports all 27 roster films plus the reference film; measured
   today at **0.34 s wall** (`time uv run python scripts/bond.py gadgets`). A
@@ -237,10 +124,10 @@ Smoke the real entry points and the determinism property by hand:
 
 ```bash
 uv run python scripts/bond.py status --json
-uv run bond list                                     # the console script (unbound — see V2)
+uv run bond list                                     # the console script (bound by test_console_script_matches_bootstrapper)
 uv run python scripts/bond.py roster-export > /tmp/r1.json
 uv run python scripts/bond.py roster-export > /tmp/r2.json
-cmp /tmp/r1.json /tmp/r2.json                        # byte-identical (unbound — see V1)
+cmp /tmp/r1.json /tmp/r2.json                        # byte-identical (bound by the repeat-run tests)
 ```
 
 Live test count and measured `src/` coverage belong in
@@ -416,7 +303,7 @@ uv lock --check && uv run python -c 'import platform; assert platform.python_ver
 
 **W5 — P2 — Remove closed Round-2 findings from `Open work`.**
 
-*Evidence:* C1, C2, V1, V2, and V3 are still presented as open defects/gaps (`TODO.md:15-127`), but the same file records C1/C2 as fixed under F3/F4 and V1/V2/V3 as closed with named regression tests (`TODO.md:279-318`). The final future-work list correctly retains only E1 and E2 (`TODO.md:342-346`). The contradictory sections make the backlog unsuitable for choosing remaining work.
+*Evidence:* C1, C2, V1, V2, and V3 were still presented as open defects/gaps in the `Open work` section of `docs/backlog.md`, but the same file recorded C1/C2 as fixed under F3/F4 and V1/V2/V3 as closed with named regression tests in Round 2. The contradictory sections made the backlog unsuitable for choosing remaining work.
 
 *Done looks like:* remove or archive the five closed entries from `Open work`, preserve their Round-2 evidence, and leave genuinely open E1/E2 plus newly reviewed items visible exactly once. Update any stale source-line quotations moved into history rather than presenting them as current defects.
 
@@ -426,7 +313,7 @@ uv lock --check && uv run python -c 'import platform; assert platform.python_ver
 ```bash
 python - <<'PY'
 from pathlib import Path
-text = Path('TODO.md').read_text(encoding='utf-8')
+text = Path('docs/backlog.md').read_text(encoding='utf-8')
 open_work = text.split('## Open work', 1)[1].split('## Known limitations', 1)[0]
 for item in ('C1', 'C2', 'V1', 'V2', 'V3'):
     assert f'**{item} ' not in open_work, f'{item} is closed but still listed as open'

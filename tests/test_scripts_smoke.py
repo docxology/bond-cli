@@ -7,6 +7,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
 from conftest import PROJECT_ROOT
 
 
@@ -68,27 +69,71 @@ def test_z_generate_manuscript_variables_smoke():
 # Two invocations against an unchanged fleet are byte-identical.  Run each in
 # a fresh subprocess so a wall-clock field that *happened* to land on the same
 # value within one process cannot hide; separate processes are milliseconds
-# apart, so any ``generated_at: time.time()`` makes them differ.
+# apart, so any ``generated_at: time.time()`` makes them differ.  The aggregate
+# gate manifest is pinned to a temp path in each process, so ambient fleet
+# state cannot move between runs.
+
+_PINNED_MAIN = (
+    "import sys\n"
+    "from pathlib import Path\n"
+    "from bond_cli import dispatch\n"
+    "dispatch.GATE_MANIFEST = Path(sys.argv[1])\n"
+    "raise SystemExit(dispatch.main(sys.argv[2:]))\n"
+)
 
 
-def _run_two_scripts_byte_identical(name, *args):
-    first = _run_script(name, *args)
-    second = _run_script(name, *args)
+def _run_pinned_manifest(manifest: Path, *args):
+    return subprocess.run(
+        [sys.executable, "-c", _PINNED_MAIN, str(manifest), *args],
+        cwd=PROJECT_ROOT,
+        capture_output=True,
+        timeout=240,
+        check=False,
+    )
+
+
+def _write_pinned_manifest(path: Path) -> Path:
+    from bond_coordinator.registry import ROSTER
+
+    path.write_text(
+        json.dumps(
+            {
+                "packages": [
+                    {"package": r.slug, "rc": 0, "coverage": 95.0} for r in ROSTER
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    return path
+
+
+def _run_two_pinned_byte_identical(manifest: Path, *args):
+    first = _run_pinned_manifest(manifest, *args)
+    second = _run_pinned_manifest(manifest, *args)
     assert first.returncode == 0, first.stderr
     assert second.returncode == 0, second.stderr
-    assert first.stdout == second.stdout, (
-        f"{' '.join((name, *args))} not byte-identical"
-    )
+    assert first.stdout == second.stdout, f"{' '.join(args)} not byte-identical"
     return first
 
 
-def test_status_json_byte_identical_repeat():
-    first = _run_two_scripts_byte_identical("bond.py", "status", "--json")
-    assert json.loads(first.stdout)["schema_version"] == 1
+@pytest.mark.parametrize("present", [True, False])
+def test_status_json_byte_identical_repeat(tmp_path, present):
+    manifest = tmp_path / "gate_manifest.json"
+    if present:
+        _write_pinned_manifest(manifest)
+    first = _run_two_pinned_byte_identical(manifest, "status", "--json")
+    data = json.loads(first.stdout)
+    assert data["schema_version"] == 1
+    assert data["measured"] is present
 
 
-def test_roster_export_byte_identical_repeat():
-    first = _run_two_scripts_byte_identical("bond.py", "roster-export")
+@pytest.mark.parametrize("present", [True, False])
+def test_roster_export_byte_identical_repeat(tmp_path, present):
+    manifest = tmp_path / "gate_manifest.json"
+    if present:
+        _write_pinned_manifest(manifest)
+    first = _run_two_pinned_byte_identical(manifest, "roster-export")
     assert json.loads(first.stdout)["total"] == 27
 
 

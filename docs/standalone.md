@@ -29,16 +29,24 @@ use temporary manifests.
 
 ## Verify the package
 
-From the bond-cli checkout, verify documentation-related behavior and the CLI’s registry and status surfaces:
+The test suite is self-contained: it writes real temporary film packages
+(including the `sable` reference provider) under `tmp_path` and pins
+`dispatch.BOND_ROOT` there, so no sibling fleet checkout is required.
 
 ```sh
 uv sync --locked --extra dev
-uv run --no-sync pytest --no-cov tests/test_manuscript_variables.py tests/test_hardening.py \
-  tests/test_scripts_smoke.py tests/test_vendor_provenance.py
+uv run --no-sync pytest --cov=src --cov-fail-under=90 tests/
 uv run --no-sync ruff check src/ scripts/ tests/
 uv run --no-sync ruff format --check src/ scripts/ tests/
 uv run --no-sync mypy src/ scripts/
 uv run --no-sync python scripts/vendor.py --check
+```
+
+The scoped subset described below also passes with coverage disabled:
+
+```sh
+uv run --no-sync pytest --no-cov tests/test_manuscript_variables.py tests/test_hardening.py \
+  tests/test_scripts_smoke.py tests/test_vendor_provenance.py
 ```
 
 See [the coverage archive](_generated/COUNTS.md) and the

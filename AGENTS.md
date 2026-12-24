@@ -51,11 +51,13 @@ Cross-cutting rules:
 # from local path sources, plus the dev extras)
 uv sync --locked --extra dev
 
-# Gates — all four must be clean before committing
-uv run --no-sync pytest --no-cov tests/test_manuscript_variables.py tests/test_hardening.py tests/test_scripts_smoke.py tests/test_vendor_provenance.py
+# Gates — all four must be clean before committing (the suite is standalone:
+# real temporary film packages, no sibling fleet checkout required)
+uv run --no-sync pytest --cov=src --cov-fail-under=90 tests/
 uv run ruff check src/ scripts/ tests/
 uv run ruff format --check src/ scripts/ tests/
 uv run mypy src/ scripts/
+uv run python scripts/vendor.py --check
 
 # Regenerate manuscript tokens after any config.yaml or registry change
 uv run python scripts/z_generate_manuscript_variables.py

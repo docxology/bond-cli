@@ -1,0 +1,22 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  gates:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - run: uv sync --locked --extra dev
+      - run: uv run --no-sync pytest --cov=src --cov-fail-under=90 tests/
+      - run: uv run --no-sync ruff check src/ scripts/ tests/
+      - run: uv run --no-sync ruff format --check src/ scripts/ tests/
+      - run: uv run --no-sync mypy src/ scripts/
+      - run: uv run --no-sync python scripts/vendor.py --check

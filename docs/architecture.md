@@ -44,11 +44,13 @@ shown above. The source rule for `infrastructure.*` is checked by
 | `GADGET_FILM_SLUGS` | override hook for the whole-fleet gadget sweep (empty ⇒ roster + reference film) | fast deterministic tests |
 | `BOND_ROOT` / `GATE_MANIFEST` | fleet workspace root; the aggregate gate-manifest path | `status` / `whois` / `roster-export` |
 
-**Film loading.** `_film_search_paths(slug)` returns only *existing* directories
-— `<BOND_ROOT>/<slug>/src` (fleet layout) and `<BOND_ROOT>/bond-api/films`
-(reference layout) — because `bond_api.discovery` validates every path it is
-given. `load_film(slug)` calls the frozen `load_provider` and converts a
-`DiscoveryError` into `CliError` (exit 1).
+**Film loading.** `_film_package_roots(slug)` returns the candidate directories
+— `<BOND_ROOT>/bond-<slug>/src` (fleet layout), `<BOND_ROOT>/<slug>/src` (bare
+layout), and `<BOND_ROOT>/bond-api/films` (reference layout).
+`_film_search_paths(slug)` keeps only the ones that exist, because
+`bond_api.discovery` validates every path it is given. `load_film(slug)` calls
+the frozen `load_provider` and converts a `DiscoveryError` into `CliError`
+(exit 1).
 
 **Gate-manifest reconciliation** — local report processing covered by the
 [manifest tests](../tests/test_hardening.py):

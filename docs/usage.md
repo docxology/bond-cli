@@ -86,9 +86,11 @@ For `bond gadgets <film>`, an unknown slug produces the same "not available"
 diagnostic as `brief` and `plan`. A built film whose module fails to import
 produces an import diagnostic and supplies no names. A lookup with
 no names reports an empty result. Both diagnostics and empty results go to
-stderr. If registration raises after adding names, the CLI reports the error
-and can still print those names and return success. A fleet listing continues
-past individual import and registration errors.
+stderr. If registration raises after adding names, the CLI rolls the slug's
+entries back (restoring any earlier snapshot), reports the error on stderr,
+and registers no gadgets for that film, so a lookup with no remaining names
+exits 1. A fleet listing continues past individual import and registration
+errors.
 
 ## The MissionProvider surface it consumes
 
@@ -105,7 +107,8 @@ used to build command output:
 | gadgets | `bond_api.registry.GadgetRegistry` | `register`, `lookup`, `gadgets_for`, `films` |
 
 `bond-cli` passes the existing provider directories to `load_provider`:
-`<bond root>/<slug>/src` and `<bond root>/bond-api/films`. Gadget metadata can
+`<bond root>/bond-<slug>/src` (fleet layout), `<bond root>/<slug>/src` (bare
+layout), and `<bond root>/bond-api/films` (reference layout). Gadget metadata can
 come from a zero- or one-argument registration hook, a module `GADGETS` dict or
 factory, a module-level `GadgetRegistry`, or registration when a provider
 instance is constructed. The CLI runs the registration hook before merging

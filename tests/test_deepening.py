@@ -101,6 +101,19 @@ def test_whois_json(capsys, monkeypatch, tmp_path):
     assert data["built"] is True
 
 
+def test_whois_bond_prefixed_fleet_path_built(capsys, monkeypatch, tmp_path):
+    # The fleet repository layout (bond-<slug>/src/<slug>) counts as built.
+    films_dir = tmp_path / "bond-goldfinger" / "src" / "goldfinger"
+    films_dir.mkdir(parents=True)
+    (films_dir / "mission.py").write_text(
+        "class MissionProvider:\n    pass\n", encoding="utf-8"
+    )
+    monkeypatch.setattr(dispatch, "BOND_ROOT", tmp_path)
+    code, out, _ = _run(capsys, ["whois", "goldfinger", "--json"])
+    assert code == 0
+    assert json.loads(out)["built"] is True
+
+
 def test_whois_reference_path_built(capsys, monkeypatch, tmp_path):
     # A roster film found under bond-api/films (reference layout) counts as built.
     films_dir = tmp_path / "bond-api" / "films" / "goldfinger"

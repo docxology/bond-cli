@@ -26,7 +26,7 @@ the fleet's single implementation is no longer single.
 `GADGETS` conventions the films use. Do not add a stage, rename a field, or
 reinterpret `MissionOutcome.success` here.
 
-**Consequence of violation:** a fork of the protocol at Layer 4; 27 film
+**Consequence of violation:** a fork of the protocol at Layer 4; the film
 packages and three sibling layers immediately disagree with the front door.
 
 ## Rule 3 — Thin scripts, real `src/`

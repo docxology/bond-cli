@@ -6,7 +6,7 @@ FROZEN bond-api contract, formats output, and maps outcomes to exit codes.
 
 Commands (verb-first; the film/argument comes after the verb)::
 
-    bond list                     all 27 films (coordinator registry)
+    bond list                     the film roster (coordinator registry)
     bond brief <film>             a film's MissionBrief
     bond recon <film> [goal]      a film's ReconReport
     bond plan <film>              a film's MissionPlan
@@ -103,19 +103,27 @@ class CliError(Exception):
 # --------------------------------------------------------------------------- #
 
 
+def _film_package_roots(slug: str) -> tuple[Path, ...]:
+    """Candidate package roots for ``slug`` (the search paths, existing or not).
+
+    Fleet film repositories are named ``bond-<slug>`` while their Python package
+    keeps the bare slug under ``src/``. A bare ``<slug>`` directory is still
+    accepted for a checkout that stages the package without the repository
+    prefix, and ``bond-api/films`` is the reference layout.
+    """
+    return (
+        BOND_ROOT / f"bond-{slug}" / "src",
+        BOND_ROOT / slug / "src",
+        BOND_ROOT / "bond-api" / "films",
+    )
+
+
 def _film_search_paths(slug: str) -> list[str]:
-    """Existing search paths for a film provider: the fleet dir, then bond-api's
+    """Existing search paths for a film provider: the fleet dirs, then bond-api's
     films. ``bond_api`` validates that every provided path is a directory, so
     missing candidates (e.g. ``sable`` living only under ``bond-api/films``)
     are filtered out here."""
-    return [
-        str(path)
-        for path in (
-            BOND_ROOT / slug / "src",
-            BOND_ROOT / "bond-api" / "films",
-        )
-        if path.is_dir()
-    ]
+    return [str(path) for path in _film_package_roots(slug) if path.is_dir()]
 
 
 def load_film(slug: str) -> Any:
@@ -166,7 +174,7 @@ def _dump_json(payload: Any) -> str:
 
 
 def cmd_list(args: argparse.Namespace) -> int:
-    """``bond list [--json]`` — all 27 films from the coordinator registry."""
+    """``bond list [--json]`` — the coordinator film roster."""
     from bond_coordinator.registry import ROSTER
 
     if args.json:
@@ -438,9 +446,9 @@ def cmd_missions(args: argparse.Namespace) -> int:
 
 def _film_built(slug: str) -> bool:
     """Whether the film's provider module exists on disk (fleet or reference)."""
-    return (BOND_ROOT / slug / "src" / slug / "mission.py").is_file() or (
-        BOND_ROOT / "bond-api" / "films" / slug / "mission.py"
-    ).is_file()
+    return any(
+        (root / slug / "mission.py").is_file() for root in _film_package_roots(slug)
+    )
 
 
 def cmd_whois(args: argparse.Namespace) -> int:
@@ -701,6 +709,8 @@ def cmd_gadgets(args: argparse.Namespace) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     """Build the argv surface (thin: argument shaping only)."""
+    from bond_coordinator.registry import ROSTER
+
     parser = argparse.ArgumentParser(
         prog="bond",
         description=f"{SUITE_NAME} front door ({CLI_CODENAME}) — film "
@@ -708,7 +718,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
-    list_parser = sub.add_parser("list", help="list all 27 films from the registry")
+    list_parser = sub.add_parser(
+        "list", help=f"list all {len(ROSTER)} films from the registry"
+    )
     list_parser.add_argument("--json", action="store_true", help="emit JSON rows")
 
     for verb in ("brief", "recon", "plan", "execute", "debrief"):

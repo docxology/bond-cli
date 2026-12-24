@@ -41,6 +41,8 @@ from bond_cli import dispatch
 _FAILING_MISSION = '''\
 """A real film package whose mission genuinely fails."""
 
+from __future__ import annotations
+
 from bond_api.protocol import (
     Debrief,
     Finding,
@@ -49,6 +51,7 @@ from bond_api.protocol import (
     MissionPlan,
     Provenance,
     ReconReport,
+    ReconRequest,
     Step,
 )
 
@@ -65,7 +68,7 @@ class MissionProvider:
             objectives=("breach the vault",),
         )
 
-    def recon(self, request: ReconRequest) -> ReconReport:  # type: ignore[name-defined]  # noqa: F821
+    def recon(self, request: ReconRequest) -> ReconReport:
         return ReconReport(findings=(Finding(label="goal", detail=request.goal),))
 
     def plan(self, brief: MissionBrief) -> MissionPlan:
@@ -88,6 +91,8 @@ class MissionProvider:
 #: ``cmd_debrief`` no-lessons branch every real fleet film leaves uncovered.
 _NO_LESSONS_MISSION = '''\
 """A real film package that succeeds and debriefs with no lessons."""
+
+from __future__ import annotations
 
 from bond_api.protocol import (
     Debrief,

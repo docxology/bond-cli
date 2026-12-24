@@ -325,6 +325,16 @@ def test_json_commands_claim_is_enforced_by_the_parser():
         assert exc.value.code == 2
 
 
+def test_list_help_derives_roster_count():
+    """The ``list`` help text follows the live roster size instead of a literal."""
+    from bond_coordinator.registry import ROSTER
+
+    assert (
+        f"list all {len(ROSTER)} films from the registry"
+        in dispatch.build_parser().format_help()
+    )
+
+
 def test_paper_version_token_matches_config():
     config = yaml.safe_load(
         (PROJECT_ROOT / "docs" / "manuscript" / "config.yaml").read_text(

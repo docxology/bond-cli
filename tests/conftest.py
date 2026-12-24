@@ -78,9 +78,15 @@ class MissionProvider:
 '''
 
 
-def write_film(root: pathlib.Path, slug: str, source: str) -> pathlib.Path:
-    """Write a real importable film package at ``root/<slug>/src/<slug>/``."""
-    pkg_dir = root / slug / "src" / slug
+def write_film(
+    root: pathlib.Path, slug: str, source: str, *, repo: str | None = None
+) -> pathlib.Path:
+    """Write a real importable film package at ``root/<repo>/src/<slug>/``.
+
+    ``repo`` defaults to the slug (bare layout); pass ``f"bond-{slug}"`` for
+    the fleet repository layout.
+    """
+    pkg_dir = root / (repo or slug) / "src" / slug
     pkg_dir.mkdir(parents=True)
     (pkg_dir / "__init__.py").write_text("", encoding="utf-8")
     (pkg_dir / "mission.py").write_text(source, encoding="utf-8")

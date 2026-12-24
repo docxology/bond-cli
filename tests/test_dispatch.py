@@ -137,6 +137,58 @@ def test_debrief_real_tmp_film(capsys, monkeypatch, tmp_path):
     assert "GRAND SLAM" in out
 
 
+def test_bond_prefixed_fleet_layout_all_stages(capsys, monkeypatch, tmp_path):
+    """A film in the fleet's ``bond-<slug>/src/<slug>`` layout loads for every
+    protocol stage and for gadget discovery."""
+    from conftest import write_film
+
+    write_film(
+        tmp_path,
+        "tst_prefixed",
+        "GADGETS = {'widget': 'gadget'}\n"
+        "from bond_api.protocol import MissionBrief, MissionOutcome, MissionPlan, "
+        "Provenance, Debrief, ReconReport, Finding, Step\n"
+        "class MissionProvider:\n"
+        "    film = 'tst_prefixed'\n"
+        "    def brief(self):\n"
+        "        return MissionBrief(film=self.film, codename='FLEET', "
+        "objectives=('hold the line',))\n"
+        "    def recon(self, request):\n"
+        "        return ReconReport(findings=(Finding(label='goal', "
+        "detail=request.goal),))\n"
+        "    def plan(self, brief):\n"
+        "        return MissionPlan(steps=(Step(name='act', action='run'),))\n"
+        "    def execute(self, plan):\n"
+        "        return MissionOutcome(success=True, results={'ok': True}, "
+        "provenance=Provenance(package_version='0.1.0', seed=1, "
+        "input_hash='tmp'))\n"
+        "    def debrief(self, outcome):\n"
+        "        return Debrief(outcome=outcome)\n",
+        repo="bond-tst_prefixed",
+    )
+    monkeypatch.setattr(dispatch, "BOND_ROOT", tmp_path)
+
+    for argv in (
+        ["brief", "tst_prefixed"],
+        ["recon", "tst_prefixed"],
+        ["plan", "tst_prefixed"],
+        ["execute", "tst_prefixed"],
+        ["debrief", "tst_prefixed"],
+    ):
+        code, out, _ = _run(capsys, argv)
+        assert code == 0, (argv, out)
+        assert out.strip()
+
+    code, out, _ = _run(capsys, ["gadgets", "tst_prefixed"])
+    assert code == 0
+    assert "widget" in out
+
+    monkeypatch.setattr(dispatch, "GADGET_FILM_SLUGS", ("tst_prefixed",))
+    code, out, _ = _run(capsys, ["gadgets"])
+    assert code == 0
+    assert "tst_prefixed" in out
+
+
 def test_run_singlet(capsys):
     code, out, _ = _run(capsys, ["run", "OPERATION_SINGLET"])
     assert code == 0

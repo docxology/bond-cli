@@ -82,7 +82,7 @@ with a test asserting every entry of `COMMANDS` appears in the generated text.
   not narrow this to "raise on import error" — the whole-fleet sweep depends on
   it. Gadget discovery reports a *diagnostic*, not an abort.
 - **The fleet sweep imports every film module, and that is fine.** A bare
-  `bond gadgets` imports all 27 roster films plus the reference film; measured
+  `bond gadgets` imports all roster films plus the reference film; measured
   today at **0.34 s wall** (`time uv run python scripts/bond.py gadgets`). A
   previous revision of this file called it "seconds" and proposed a `--fast`
   mode; the measurement does not support that work. Do not "fix" it by caching

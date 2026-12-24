@@ -73,6 +73,47 @@ def test_measured_coverage_rejects_bool():
     assert dispatch._measured_coverage({"coverage": True}) is None
     assert dispatch._measured_coverage({}) is None
     assert dispatch._measured_coverage({"coverage": 91}) == 91.0
+    assert dispatch._measured_coverage({"coverage": 10**400}) is None
+
+
+def _strict_loads(text: str) -> object:
+    """Parse CLI JSON rejecting the non-standard NaN/Infinity tokens."""
+
+    def _reject(token: str) -> None:
+        raise ValueError(f"non-standard JSON constant: {token}")
+
+    return json.loads(text, parse_constant=_reject)
+
+
+@pytest.mark.parametrize("token", ["NaN", "Infinity", "-Infinity"])
+def test_non_finite_coverage_is_unknown(capsys, monkeypatch, tmp_path, token):
+    manifest = tmp_path / "gate_manifest.json"
+    manifest.write_text(
+        '{"packages":[{"package":"dr_no","rc":0,"coverage":' + token + "}]}",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(dispatch, "GATE_MANIFEST", manifest)
+
+    code, out, _ = _run(capsys, ["whois", "dr_no", "--json"])
+    assert code == 0
+    assert _strict_loads(out)["measured"]["coverage"] is None
+
+    code, out, _ = _run(capsys, ["status", "--json"])
+    assert code == 0
+    _strict_loads(out)
+
+    code, out, _ = _run(capsys, ["roster-export"])
+    assert code == 0
+    row = next(p for p in _strict_loads(out)["packages"] if p["slug"] == "dr_no")
+    assert row["coverage"] is None
+
+
+def test_dump_json_rejects_non_finite_values():
+    for value in (float("nan"), float("inf"), float("-inf")):
+        with pytest.raises(ValueError):
+            dispatch._dump_json({"value": value})
+        with pytest.raises(ValueError):
+            dispatch._fmt_value({"value": value})
 
 
 # --------------------------------------------------------------------------- #

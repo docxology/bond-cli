@@ -100,14 +100,39 @@ def test_debrief_sable(capsys):
 
 
 # --------------------------------------------------------------------------- #
-# real fleet film path (NumPy-backed)
+# real film package path (a real temporary MissionProvider)
 # --------------------------------------------------------------------------- #
 
 
-def test_debrief_goldfinger(capsys):
-    code, out, _ = _run(capsys, ["debrief", "goldfinger"])
+def test_debrief_real_tmp_film(capsys, monkeypatch, tmp_path):
+    from conftest import write_film
+
+    write_film(
+        tmp_path,
+        "tst_fleetfilm",
+        "from bond_api.protocol import MissionBrief, MissionOutcome, MissionPlan, "
+        "Provenance, Debrief, ReconReport, Finding, Step\n"
+        "class MissionProvider:\n"
+        "    film = 'tst_fleetfilm'\n"
+        "    def brief(self):\n"
+        "        return MissionBrief(film=self.film, codename='GRAND SLAM', "
+        "objectives=('hold the line',))\n"
+        "    def recon(self, request):\n"
+        "        return ReconReport(findings=(Finding(label='goal', "
+        "detail=request.goal),))\n"
+        "    def plan(self, brief):\n"
+        "        return MissionPlan(steps=(Step(name='act', action='run'),))\n"
+        "    def execute(self, plan):\n"
+        "        return MissionOutcome(success=True, results={'ok': True}, "
+        "provenance=Provenance(package_version='0.1.0', seed=1, "
+        "input_hash='tmp'))\n"
+        "    def debrief(self, outcome):\n"
+        "        return Debrief(outcome=outcome)\n",
+    )
+    monkeypatch.setattr(dispatch, "BOND_ROOT", tmp_path)
+    code, out, _ = _run(capsys, ["debrief", "tst_fleetfilm"])
     assert code == 0
-    assert "film: goldfinger" in out
+    assert "film: tst_fleetfilm" in out
     assert "success: True" in out
     assert "GRAND SLAM" in out
 
@@ -139,10 +164,14 @@ def test_run_fallback_to_builtin(capsys, monkeypatch):
 # --------------------------------------------------------------------------- #
 
 
-def test_gadgets_film_real(capsys):
-    code, out, _ = _run(capsys, ["gadgets", "skyfall"])
+def test_gadgets_film_real(capsys, monkeypatch, tmp_path):
+    from conftest import write_film
+
+    write_film(tmp_path, "tst_gadgetfilm", "GADGETS = {'g1': 'one'}\n")
+    monkeypatch.setattr(dispatch, "BOND_ROOT", tmp_path)
+    code, out, _ = _run(capsys, ["gadgets", "tst_gadgetfilm"])
     assert code == 0
-    assert out.strip()  # skyfall registers gadgets
+    assert out.strip()  # the film registers a gadget
 
 
 def test_gadgets_film_none(capsys):
@@ -164,11 +193,17 @@ def test_gadgets_unknown_film_cli_error(capsys):
     assert out == ""
 
 
-def test_gadgets_all_films(capsys, monkeypatch):
-    monkeypatch.setattr(dispatch, "GADGET_FILM_SLUGS", ("skyfall", "sable"))
+def test_gadgets_all_films(capsys, monkeypatch, tmp_path):
+    from conftest import write_film
+
+    write_film(tmp_path, "tst_one", "GADGETS = {'one': 'first'}\n")
+    write_film(tmp_path, "tst_two", "GADGETS = {'two': 'second'}\n")
+    monkeypatch.setattr(dispatch, "BOND_ROOT", tmp_path)
+    monkeypatch.setattr(dispatch, "GADGET_FILM_SLUGS", ("tst_one", "tst_two"))
     code, out, _ = _run(capsys, ["gadgets"])
     assert code == 0
-    assert "skyfall" in out
+    assert "tst_one" in out
+    assert "tst_two" in out
 
 
 def test_gadgets_empty_registry(capsys, monkeypatch):
@@ -243,6 +278,62 @@ def test_register_gadgets_hook_body_error_is_contained(tmp_path, monkeypatch):
     assert registry.films() == ()
 
 
+def _write_partial_film(root, slug):
+    pkg_dir = root / slug / "src" / slug
+    pkg_dir.mkdir(parents=True)
+    (pkg_dir / "__init__.py").write_text("", encoding="utf-8")
+    (pkg_dir / "mission.py").write_text(
+        "def register_gadgets(registry):\n"
+        f"    registry.register({slug!r}, {{'leaked': 'partial gadget'}})\n"
+        "    raise RuntimeError('boom: after registering')\n",
+        encoding="utf-8",
+    )
+    return pkg_dir
+
+
+def test_register_gadgets_partial_registration_is_rolled_back(
+    tmp_path, monkeypatch, capsys
+):
+    """A hook that registers a gadget and THEN raises must leave no entry for
+    that film, while unrelated films stay registered."""
+    healthy = tmp_path / "tst_healthy" / "src" / "tst_healthy"
+    healthy.mkdir(parents=True)
+    (healthy / "__init__.py").write_text("", encoding="utf-8")
+    (healthy / "mission.py").write_text(
+        "GADGETS = {'healthy': 'unrelated film gadget'}\n", encoding="utf-8"
+    )
+    _write_partial_film(tmp_path, "tst_partial")
+    monkeypatch.setattr(dispatch, "BOND_ROOT", tmp_path)
+
+    from bond_api.registry import GadgetRegistry
+
+    registry = GadgetRegistry()
+    assert dispatch.register_film_gadgets(registry, "tst_healthy") == 1
+    assert dispatch.register_film_gadgets(registry, "tst_partial") == 0
+    err = capsys.readouterr().err
+    assert "boom: after registering" in err
+    assert registry.gadgets_for("tst_partial") == ()
+    assert "tst_partial" not in registry.films()
+    assert registry.gadgets_for("tst_healthy") == ("healthy",)
+
+    code, out, err = _run(capsys, ["gadgets", "tst_partial"])
+    assert code == 1
+    assert out == ""
+    assert "failed to register" in err
+
+
+def test_register_gadgets_partial_registration_restores_snapshot(tmp_path, monkeypatch):
+    """An earlier registration for the same slug survives a later failed hook."""
+    _write_partial_film(tmp_path, "tst_partial")
+    monkeypatch.setattr(dispatch, "BOND_ROOT", tmp_path)
+    from bond_api.registry import GadgetRegistry
+
+    registry = GadgetRegistry()
+    registry.register("tst_partial", {"prior": "existing gadget"})
+    assert dispatch.register_film_gadgets(registry, "tst_partial") == 0
+    assert registry.gadgets_for("tst_partial") == ("prior",)
+
+
 def test_register_gadgets_zero_arg_hook_via_signature(tmp_path, monkeypatch):
     """A genuinely zero-arg ``register_gadgets()`` hook is still called (arity
     read from signature, not guessed by catching TypeError)."""
@@ -308,32 +399,44 @@ def test_register_gadgets_module_without_hook():
     assert registry.films() == ()
 
 
-def test_register_gadgets_real():
+def test_register_gadgets_real(monkeypatch, tmp_path):
     from bond_api.registry import GadgetRegistry
+    from conftest import write_film
+
+    write_film(tmp_path, "tst_realgad", "GADGETS = {'real': 'gadget'}\n")
+    monkeypatch.setattr(dispatch, "BOND_ROOT", tmp_path)
+    registry = GadgetRegistry()
+    added = dispatch.register_film_gadgets(registry, "tst_realgad")
+    assert added > 0
+    assert registry.gadgets_for("tst_realgad")
+
+
+def test_register_gadgets_provider_bound_construction(capsys, monkeypatch, tmp_path):
+    """A film that binds gadgets in ``MissionProvider.__init__`` (empty
+    ``GADGETS`` at import) is constructed and then harvested."""
+    from bond_api.registry import GadgetRegistry
+    from conftest import write_film
+
+    write_film(
+        tmp_path,
+        "tst_provbound",
+        "from bond_api.registry import GadgetRegistry\n"
+        "GADGETS = GadgetRegistry()\n"
+        "class MissionProvider:\n"
+        "    def __init__(self):\n"
+        "        GADGETS.register('tst_provbound', "
+        "{'market_corner': 'market', 'laser_threat': 'laser'})\n",
+    )
+    monkeypatch.setattr(dispatch, "BOND_ROOT", tmp_path)
 
     registry = GadgetRegistry()
-    added = dispatch.register_film_gadgets(registry, "skyfall")
+    added = dispatch.register_film_gadgets(registry, "tst_provbound")
     assert added > 0
-    assert registry.gadgets_for("skyfall")
-
-
-def test_register_gadgets_provider_bound_construction(capsys):
-    """goldfinger binds gadgets in MissionProvider.__init__ (empty GADGETS at import).
-
-    register_film_gadgets must construct the provider and then harvest the
-    populated module-level registry — the deep reason the whole-fleet sweep
-    works even for provider-bound films.
-    """
-    from bond_api.registry import GadgetRegistry
-
-    registry = GadgetRegistry()
-    added = dispatch.register_film_gadgets(registry, "goldfinger")
-    assert added > 0
-    names = registry.gadgets_for("goldfinger")
+    names = registry.gadgets_for("tst_provbound")
     assert "market_corner" in names
 
     # And the CLI surfaces them.
-    code, out, _ = _run(capsys, ["gadgets", "goldfinger"])
+    code, out, _ = _run(capsys, ["gadgets", "tst_provbound"])
     assert code == 0
     assert "market_corner" in out and "laser_threat" in out
 

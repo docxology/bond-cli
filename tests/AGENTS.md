@@ -1,8 +1,10 @@
 # tests/ — front-door test suite
 
-Zero mocks. Real film providers (reference `sable` plus real fleet films),
-real importable film packages under `tmp_path`, real gate manifests, and real
-subprocess smoke of `scripts/`. Persistent cases are covered in-process
+Zero mocks. Real film providers (a generated `sable` reference film and
+temporary `MissionProvider` packages under `tmp_path`), real gate manifests,
+and real subprocess smoke of `scripts/`. The suite is self-contained: an
+autouse fixture pins `dispatch.BOND_ROOT` at a session temp root, so no
+sibling fleet checkout is required. Persistent cases are covered in-process
 (`dispatch.main` + `capsys`) so they count toward the `src/` gate.
 
 ## Files

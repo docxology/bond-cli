@@ -57,8 +57,10 @@ given. `load_film(slug)` calls the frozen `load_provider` and converts a
    to read, parse, or index its rows produces `None`. The reader indexes
    `packages` rows by their `package` field. An empty index is a valid result.
 2. `_measured_coverage(row)` → `float | None`. A measured `0.0` is a real
-   measurement and is preserved; only a missing or non-numeric value (booleans
-   included, since `bool` is an `int` subclass) becomes `None`.
+   measurement and is preserved; a missing, non-numeric, or non-finite value
+   (booleans included, since `bool` is an `int` subclass) becomes `None`.
+   JSON payloads are emitted with `allow_nan=False`, so a non-finite field can
+   never produce non-RFC JSON.
 3. `_reconcile(record, row)` → a `replace()`d registry record whose status is
    `READY` iff `rc == 0`, else `RED`.
 
@@ -93,12 +95,12 @@ escaping a misleading `TypeError: missing 1 required positional argument` and
 aborting the sweep.
 
 Import and registration errors emit a diagnostic on stderr and let a fleet
-listing continue. A failed import supplies no names. A registration failure
-returns zero from `register_film_gadgets` and leaves any metadata already
-registered in place. `cmd_gadgets` reads the registry after the call, so it
-can still print those names on stdout and return success. A lookup with no
-names reports an empty result on stderr and returns 1. An unknown slug raises
-`CliError` with the same diagnostic as `brief`.
+listing continue. A failed import supplies no names. A registration failure is
+atomic: any entries the hook added for that slug are rolled back (restoring an
+earlier snapshot if one existed) while other films' entries are untouched, and
+`register_film_gadgets` returns zero. A lookup with no names reports an empty
+result on stderr and returns 1. An unknown slug raises `CliError` with the same
+diagnostic as `brief`.
 
 ## Relationship to the frozen `MissionProvider` contract
 

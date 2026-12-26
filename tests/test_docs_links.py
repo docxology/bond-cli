@@ -36,7 +36,12 @@ def test_project_markdown_relative_links_resolve():
         text = FENCE.sub("", path.read_text(encoding="utf-8", errors="ignore"))
         for match in LINK.finditer(text):
             target = match.group(1).split("#", 1)[0]
-            if not target or target.startswith(SKIP_PREFIXES) or "{{" in target or "<" in target:
+            if (
+                not target
+                or target.startswith(SKIP_PREFIXES)
+                or "{{" in target
+                or "<" in target
+            ):
                 continue
             candidate = (path.parent / unquote(target)).resolve()
             if not candidate.exists():

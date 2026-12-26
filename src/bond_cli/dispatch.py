@@ -82,7 +82,14 @@ COMMANDS: tuple[str, ...] = (
 
 #: Commands that accept ``--json`` for machine-readable output. ``roster-export``
 #: is deliberately absent: it is JSON by construction and takes no flag.
-JSON_COMMANDS: tuple[str, ...] = ("list", "status", "missions", "whois", "gadgets", "run")
+JSON_COMMANDS: tuple[str, ...] = (
+    "list",
+    "status",
+    "missions",
+    "whois",
+    "gadgets",
+    "run",
+)
 
 #: The built sibling layers this front door delegates to, in dependency order
 #: (Layer 0 → Layer 3). The front door itself is Layer 4 and owns no mission

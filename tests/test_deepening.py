@@ -329,3 +329,44 @@ def test_commands_token_includes_new_verbs():
     tokens = mv.build_tokens(PROJECT_ROOT)
     for verb in ("missions", "whois", "roster-export"):
         assert verb in tokens["COMMANDS"]
+
+
+# ---------------------------------------------------------------------------
+# E1 — --json on gadgets and run
+# ---------------------------------------------------------------------------
+
+
+def test_gadgets_json_payload_is_sorted_and_complete(capsys, monkeypatch, tmp_path):
+    from conftest import write_film
+
+    write_film(tmp_path, "tst_jsongadget", "GADGETS = {'g1': 'one'}\n")
+    monkeypatch.setattr(dispatch, "BOND_ROOT", tmp_path)
+    code, out, _ = _run(capsys, ["gadgets", "tst_jsongadget", "--json"])
+    assert code == 0
+    payload = json.loads(out)
+    assert payload == {"film": "tst_jsongadget", "gadgets": ["g1"]}
+    assert out == json.dumps(payload, indent=2, sort_keys=True) + "\n"
+    monkeypatch.setattr(dispatch, "GADGET_FILM_SLUGS", ("tst_jsongadget",))
+    code, out, _ = _run(capsys, ["gadgets", "--json"])
+    assert code == 0
+    payload = json.loads(out)
+    assert payload == {"gadgets": {"tst_jsongadget": ["g1"]}}
+    assert out == json.dumps(payload, indent=2, sort_keys=True) + "\n"
+
+
+def test_run_json_payload_reports_per_package_verdicts(capsys):
+    code, out, _ = _run(capsys, ["run", "OPERATION_SINGLET", "--json"])
+    assert code == 0
+    payload = json.loads(out)
+    assert set(payload) == {
+        "mission",
+        "order",
+        "all_verdicts_pass",
+        "verdicts",
+        "debriefs",
+        "executions",
+    }
+    assert payload["mission"]
+    assert payload["all_verdicts_pass"] is True
+    assert set(payload["verdicts"]) == set(payload["order"])
+    assert out == json.dumps(payload, indent=2, sort_keys=True) + "\n"

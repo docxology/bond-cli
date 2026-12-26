@@ -10,6 +10,7 @@ authors:
     given-names: Daniel Ari
     orcid: "https://orcid.org/0000-0001-6232-9096"
 version: "3.0.0"
+type: software
 date-released: "2026-08-04"
 license: MIT
 keywords:

@@ -19,8 +19,9 @@ Commands (verb-first; the film/argument comes after the verb)::
     bond whois <film>             registry + measured identity of a film
     bond roster-export            fleet roster as JSON (--output writes a file)
 
-``list``, ``status``, ``missions`` and ``whois`` accept ``--json`` for
-machine-readable output; ``roster-export`` is JSON by construction. Human
+``list``, ``status``, ``missions``, ``whois``, ``gadgets`` and ``run`` accept
+``--json`` for machine-readable output; ``roster-export`` is JSON by
+construction. Human
 tables are rendered color-safe by :mod:`bond_cli.table` (fixed-width
 alignment, never ANSI).
 
@@ -81,7 +82,14 @@ COMMANDS: tuple[str, ...] = (
 
 #: Commands that accept ``--json`` for machine-readable output. ``roster-export``
 #: is deliberately absent: it is JSON by construction and takes no flag.
-JSON_COMMANDS: tuple[str, ...] = ("list", "status", "missions", "whois")
+JSON_COMMANDS: tuple[str, ...] = (
+    "list",
+    "status",
+    "missions",
+    "whois",
+    "gadgets",
+    "run",
+)
 
 #: The built sibling layers this front door delegates to, in dependency order
 #: (Layer 0 → Layer 3). The front door itself is Layer 4 and owns no mission
@@ -277,7 +285,18 @@ def cmd_run(args: argparse.Namespace) -> int:
     }
 
     report = MissionRunner(providers).run(mission)
-    print(report.consolidated_debrief())
+    if args.json:
+        payload = {
+            "mission": report.mission.name,
+            "order": list(report.order),
+            "all_verdicts_pass": report.all_verdicts_pass(),
+            "verdicts": {item.package_id: item.verdict for item in report.debriefs},
+            "debriefs": [item.as_dict() for item in report.debriefs],
+            "executions": [item.as_dict() for item in report.executions],
+        }
+        print(_dump_json(payload))
+    else:
+        print(report.consolidated_debrief())
     return 0 if report.all_verdicts_pass() else 1
 
 
@@ -685,8 +704,11 @@ def cmd_gadgets(args: argparse.Namespace) -> int:
             # C2: failure text belongs on stderr, never on stdout.
             print(f"no gadgets registered for film {args.film!r}", file=sys.stderr)
             return 1
-        for name in names:
-            print(name)
+        if args.json:
+            print(_dump_json({"film": args.film, "gadgets": list(names)}))
+        else:
+            for name in names:
+                print(name)
         return 0
 
     for slug in GADGET_FILM_SLUGS or _default_gadget_slugs():
@@ -696,6 +718,18 @@ def cmd_gadgets(args: argparse.Namespace) -> int:
         # C2: failure text belongs on stderr, never on stdout.
         print("no film gadgets registered in the fleet", file=sys.stderr)
         return 1
+    if args.json:
+        print(
+            _dump_json(
+                {
+                    "gadgets": {
+                        film: list(registry.gadgets_for(film))
+                        for film in sorted(registry.films())
+                    }
+                }
+            )
+        )
+        return 0
     for film in registry.films():
         names = registry.gadgets_for(film)
         print(f"{film:<28} {', '.join(names)}")
@@ -731,12 +765,14 @@ def build_parser() -> argparse.ArgumentParser:
 
     run = sub.add_parser("run", help="run a canned orchestrator mission")
     run.add_argument("mission")
+    run.add_argument("--json", action="store_true", help="emit JSON payload")
 
     status_parser = sub.add_parser("status", help="suite status snapshot")
     status_parser.add_argument("--json", action="store_true", help="emit JSON snapshot")
 
     gadgets = sub.add_parser("gadgets", help="gadget registry lookup")
     gadgets.add_argument("film", nargs="?", default=None)
+    gadgets.add_argument("--json", action="store_true", help="emit JSON payload")
 
     missions = sub.add_parser("missions", help="list canned orchestrator missions")
     missions.add_argument("--json", action="store_true", help="emit JSON rows")

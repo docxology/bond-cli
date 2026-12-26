@@ -24,7 +24,7 @@ claims:
     token: COMMAND_COUNT
   - id: json_command_count
     description: Subcommands accepting --json (roster-export is JSON by construction).
-    value: 4
+    value: 6
     source: bond_cli.dispatch.JSON_COMMANDS
     token: JSON_COMMAND_COUNT
   - id: dependency_layers

@@ -1,4 +1,4 @@
-# Verification — compliance-bond-cli
+# Verification — bond-cli
 
 Run these checks from a clean checkout:
 

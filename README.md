@@ -22,3 +22,9 @@ inputs and the contributor checks.
 - [Command reference](docs/usage.md) and [API reference](docs/api/README.md)
 - [Source map](docs/reference/source.md) and [contributor guidance](AGENTS.md)
 - [Software manuscript](docs/manuscript/README.md)
+
+## Repository standard
+
+- Tests: run the suite under `tests/` (see `docs/guides/testing.md` and `docs/verification.md`).
+- License: see `LICENSE`.
+- Citation: see `CITATION.cff` and `docs/releases/`.

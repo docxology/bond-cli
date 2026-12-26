@@ -54,3 +54,6 @@ render:
 testing:
   max_test_failures: 0
   max_project_test_failures: 0
+
+files:
+  - "standard_overview.md"

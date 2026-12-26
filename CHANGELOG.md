@@ -6,6 +6,12 @@ All notable changes to `bond-cli` are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `--json` output for `bond gadgets` and `bond run`, including per-package verdicts (backlog E1).
+- Repository documentation relative-link test that explicitly excludes byte-identical vendored layer READMEs.
+- `CITATION.cff` now declares `type: software`.
+
 ## [3.0.0] - 2026-12-26
 
 ### Added

@@ -29,7 +29,7 @@ a backlog.
 
 ### Extension
 
-**E1 — `--json` on `gadgets` and `run`.**
+**E1 — `--json` on `gadgets` and `run`.** *(Resolved 2026-12-26: `JSON_COMMANDS` now includes `gadgets` and `run`; both emit sorted-key JSON with per-package verdicts, covered by `tests/test_deepening.py`.)* 
 
 `JSON_COMMANDS` (`src/bond_cli/dispatch.py:82`) is `("list", "status",
 "missions", "whois")`; `gadgets` and `run` print human text only. `run`'s

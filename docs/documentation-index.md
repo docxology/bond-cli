@@ -1,4 +1,4 @@
-# Documentation index — compliance-bond-cli
+# Documentation index — bond-cli
 
 | Document | Purpose |
 | --- | --- |

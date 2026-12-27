@@ -38,6 +38,9 @@ dev = [
 [project.scripts]
 bond = "bond_cli.dispatch:main"
 
+[project.urls]
+Repository = "https://github.com/docxology/bond-cli"
+
 # Built layers vendored under vendor/ as byte-identical copies (never published).
 [tool.uv.sources]
 bond-api = { path = "vendor/bond-api" }

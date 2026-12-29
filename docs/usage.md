@@ -44,17 +44,25 @@ a fleet of standalone packages otherwise lacks.
 | `bond plan <film>` | `bond_api` provider | print a film's `MissionPlan` steps |
 | `bond execute <film>` | `bond_api` provider | execute a plan, print the `MissionOutcome` + provenance |
 | `bond debrief <film>` | `bond_api` provider (`run_mission`) | run the full five-stage flow, print the `Debrief` |
-| `bond run <mission>` | `bond_orchestrator` | run a canned mission end-to-end, consolidated debrief |
+| `bond run <mission> [--json]` | `bond_orchestrator` | run a canned mission end-to-end, consolidated debrief |
 | `bond status [--json]` | `bond_coordinator.status` + gate manifest | suite-status snapshot (measured coverage when gated) |
-| `bond gadgets [film]` | `bond_api.registry.GadgetRegistry` | list gadget-payload names (one film or the fleet) |
+| `bond gadgets [film] [--json]` | `bond_api.registry.GadgetRegistry` | list gadget-payload names (one film or the fleet) |
 | `bond missions [--json]` | `bond_orchestrator.missions` | list canned missions + package chains |
 | `bond whois <film> [--json]` | `bond_coordinator.registry` + gate manifest | registry identity, built-on-disk, measured state |
 | `bond roster-export [--output PATH]` | `bond_coordinator.registry` + gate manifest | fleet roster as key-sorted JSON |
 
-`list`/`status`/`missions`/`whois` accept `--json`; `roster-export` is JSON by
-construction. Human tables are color-safe (fixed-width alignment, no ANSI).
+Use `--json` with `list`, `status`, `missions`, `whois`, `gadgets`, or `run`.
+`roster-export` always writes JSON. Human-readable tables use fixed-width
+columns without ANSI color codes.
 
 ### Local JSON reports
+
+`bond run <mission> --json` reports the mission, execution order, per-package
+`verdicts`, `debriefs`, and `executions`. If `all_verdicts_pass` is false,
+the command still prints the report and exits with status `1`.
+
+`bond gadgets <film> --json` returns the film slug and its list of gadget
+names. Omit the film to get a `gadgets` object mapping film slugs to names.
 
 `bond list --json` prints an array in coordinator registry order. Each row
 has `rank`, `slug`, `film`, `year`, and `codename`. The live registry

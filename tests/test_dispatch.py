@@ -196,19 +196,23 @@ def test_run_singlet(capsys):
     assert "goldfinger" in out
 
 
-def test_run_fallback_to_builtin(capsys, monkeypatch):
-    """When a real film can't be bound, fall back to the orchestrator's built-in
-    deterministic provider (real FilmProviderError, no mocks)."""
-    import bond_orchestrator.film_providers as fp
-
-    def _boom(*args, **kwargs):
-        raise fp.FilmProviderError("film not built")
-
-    monkeypatch.setattr(fp, "load_film_providers", _boom)
+def test_run_fallback_to_builtin(capsys, monkeypatch, tmp_path):
+    monkeypatch.setattr(dispatch, "BOND_ROOT", tmp_path)
     code, out, _ = _run(capsys, ["run", "OPERATION_SINGLET"])
     assert code == 0
     assert "consolidated debrief" in out
     assert "goldfinger" in out
+
+
+def test_run_reports_broken_film_provider(capsys, monkeypatch, tmp_path):
+    from conftest import write_film
+
+    write_film(tmp_path, "goldfinger", "GADGETS = {}\n")
+    monkeypatch.setattr(dispatch, "BOND_ROOT", tmp_path)
+    code, out, err = _run(capsys, ["run", "OPERATION_SINGLET"])
+    assert code == 2
+    assert not out
+    assert "cannot discover film 'goldfinger'" in err
 
 
 # --------------------------------------------------------------------------- #

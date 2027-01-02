@@ -270,6 +270,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     Uses the real film providers when a film package is built on disk; falls
     back to the orchestrator's built-in deterministic provider otherwise.
     """
+    from bond_orchestrator.film_providers import FilmProviderError
     from bond_orchestrator.missions import UnknownMissionError, get_mission
     from bond_orchestrator.runner import MissionRunner
 
@@ -279,10 +280,14 @@ def cmd_run(args: argparse.Namespace) -> int:
         print(f"bond: {exc}", file=sys.stderr)
         return 2
 
-    providers: dict[str, Any] = {
-        package_id: _resolve_provider(package_id)
-        for package_id in mission.package_ids()
-    }
+    try:
+        providers: dict[str, Any] = {
+            package_id: _resolve_provider(package_id)
+            for package_id in mission.package_ids()
+        }
+    except FilmProviderError as exc:
+        print(f"bond: {exc}", file=sys.stderr)
+        return 2
 
     report = MissionRunner(providers).run(mission)
     if args.json:
@@ -303,14 +308,13 @@ def cmd_run(args: argparse.Namespace) -> int:
 def _resolve_provider(package_id: str) -> Any:
     """Bind ``package_id`` to its real film adapter, or the orchestrator's
     built-in deterministic provider when the film is not built on disk."""
-    from bond_orchestrator.film_providers import FilmProviderError, load_film_providers
+    from bond_orchestrator.film_providers import film_package_dir, load_film_providers
     from bond_orchestrator.providers import get_provider
 
-    try:
-        adapters = load_film_providers((package_id,), BOND_ROOT)
-        return adapters[package_id]
-    except FilmProviderError:
+    checkout = film_package_dir(BOND_ROOT, package_id)
+    if not (checkout / "src" / package_id / "mission.py").is_file():
         return get_provider(package_id)
+    return load_film_providers((package_id,), BOND_ROOT)[package_id]
 
 
 def _measured_coverage(row: dict[str, Any]) -> float | None:

@@ -185,6 +185,17 @@ def test_roster_export_to_file(tmp_path, capsys):
     assert data["total"] == 27
 
 
+def test_roster_export_rejects_directory_output(tmp_path, capsys):
+    target = tmp_path / "roster.json"
+    target.mkdir()
+    code, out, err = _run(capsys, ["roster-export", "--output", str(target)])
+    assert code == 1
+    assert out == ""
+    assert f"bond: cannot write roster export to {target}" in err
+    assert target.is_dir()
+    assert list(target.iterdir()) == []
+
+
 def test_roster_export_measured(capsys, monkeypatch, tmp_path):
     manifest = _write_manifest(tmp_path / "gate_manifest.json", rc=0, coverage=97.5)
     monkeypatch.setattr(dispatch, "GATE_MANIFEST", manifest)

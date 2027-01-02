@@ -559,8 +559,11 @@ def cmd_roster_export(args: argparse.Namespace) -> int:
     )
     if args.output:
         target = Path(args.output)
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(payload + "\n", encoding="utf-8")
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(payload + "\n", encoding="utf-8")
+        except OSError as exc:
+            raise CliError(f"cannot write roster export to {target}: {exc}") from exc
         print(target)
         return 0
     print(payload)
